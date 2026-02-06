@@ -1,0 +1,353 @@
+/**
+ * Authentication Context for React Native
+ */
+
+import React, {
+  createContext,
+  useContext,
+  useReducer,
+  useEffect,
+  ReactNode,
+} from 'react';
+import type { User, Wallet, Session } from '../services/auth/types';
+import { authService } from '../services/auth/authService';
+import type { AuthApiResponse } from '../services/auth/types';
+
+interface AuthState {
+  user: User | null;
+  wallet: Wallet | null;
+  session: Session | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  error: string | null;
+}
+
+type AuthAction =
+  | { type: 'AUTH_START' }
+  | {
+      type: 'AUTH_SUCCESS';
+      payload: { user: User; wallet: Wallet; session: Session };
+    }
+  | { type: 'AUTH_FAILURE'; payload: string }
+  | { type: 'AUTH_LOGOUT' }
+  | { type: 'AUTH_CLEAR_ERROR' }
+  | { type: 'AUTH_UPDATE_USER'; payload: User };
+
+interface AuthContextType {
+  state: AuthState;
+  createWallet: (
+    email: string,
+    password: string,
+    fullName: string
+  ) => Promise<AuthApiResponse<unknown>>;
+  signin: (
+    email: string,
+    password: string,
+    rememberMe?: boolean
+  ) => Promise<AuthApiResponse<unknown>>;
+  signinWithGoogle: () => Promise<void>;
+  logout: () => Promise<void>;
+  forgotPassword: (email: string) => Promise<AuthApiResponse<unknown>>;
+  clearError: () => void;
+  refreshUser: () => Promise<void>;
+}
+
+const initialState: AuthState = {
+  user: null,
+  wallet: null,
+  session: null,
+  isAuthenticated: false,
+  isLoading: true,
+  error: null,
+};
+
+const authReducer = (state: AuthState, action: AuthAction): AuthState => {
+  switch (action.type) {
+    case 'AUTH_START':
+      return { ...state, isLoading: true, error: null };
+    case 'AUTH_SUCCESS':
+      return {
+        ...state,
+        user: action.payload.user,
+        wallet: action.payload.wallet,
+        session: action.payload.session,
+        isAuthenticated: true,
+        isLoading: false,
+        error: null,
+      };
+    case 'AUTH_FAILURE':
+      return {
+        ...state,
+        user: null,
+        wallet: null,
+        isAuthenticated: false,
+        isLoading: false,
+        error: action.payload,
+      };
+    case 'AUTH_LOGOUT':
+      return {
+        ...state,
+        user: null,
+        wallet: null,
+        session: null,
+        isAuthenticated: false,
+        isLoading: false,
+        error: null,
+      };
+    case 'AUTH_CLEAR_ERROR':
+      return { ...state, error: null };
+    case 'AUTH_UPDATE_USER':
+      return { ...state, user: action.payload };
+    default:
+      return state;
+  }
+};
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+interface AuthProviderProps {
+  children: ReactNode;
+}
+
+export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+  const [state, dispatch] = useReducer(authReducer, initialState);
+
+  useEffect(() => {
+    const initializeAuth = async () => {
+      const { token, refreshToken, expiry } =
+        await authService.getStoredTokens();
+
+      if (!token) {
+        dispatch({ type: 'AUTH_LOGOUT' });
+        return;
+      }
+
+      try {
+        dispatch({ type: 'AUTH_START' });
+
+        const isExpired =
+          expiry && Date.now() > parseInt(expiry, 10) * 1000;
+
+        if (isExpired && refreshToken) {
+          const refreshResponse = await authService.refreshToken({
+            refreshToken,
+          });
+
+          if (refreshResponse.success && refreshResponse.data) {
+            const response = await authService.getCurrentUser();
+            if (response.success && response.data) {
+              const wallet: Wallet = {
+                id: response.data.wallet_id || 'wallet_id',
+                address: response.data.wallet_address,
+                chain_type: response.data.chain_type || 'ethereum',
+              };
+              const session: Session = {
+                access_token: refreshResponse.data.access_token,
+                refresh_token: refreshResponse.data.refresh_token,
+                expires_in: refreshResponse.data.expires_in,
+                expires_at: refreshResponse.data.expires_at,
+                token_type: refreshResponse.data.token_type || 'bearer',
+              };
+              dispatch({
+                type: 'AUTH_SUCCESS',
+                payload: { user: response.data, wallet, session },
+              });
+            } else {
+              throw new Error('Failed to get user after refresh');
+            }
+          } else {
+            throw new Error('Token refresh failed');
+          }
+        } else {
+          const response = await authService.getCurrentUser();
+          if (response.success && response.data) {
+            const wallet: Wallet = {
+              id: response.data.wallet_id || 'wallet_id',
+              address: response.data.wallet_address,
+              chain_type: response.data.chain_type || 'ethereum',
+            };
+            const session: Session = {
+              access_token: token,
+              refresh_token: refreshToken || '',
+              expires_in: 3600,
+              expires_at: expiry ? parseInt(expiry, 10) : Math.floor(Date.now() / 1000) + 3600,
+              token_type: 'bearer',
+            };
+            dispatch({
+              type: 'AUTH_SUCCESS',
+              payload: { user: response.data, wallet, session },
+            });
+          } else {
+            await authService.clearTokens();
+            dispatch({ type: 'AUTH_LOGOUT' });
+          }
+        }
+      } catch {
+        await authService.clearTokens();
+        dispatch({ type: 'AUTH_LOGOUT' });
+      }
+    };
+
+    initializeAuth();
+  }, []);
+
+  const createWallet = async (
+    email: string,
+    password: string,
+    fullName: string
+  ): Promise<AuthApiResponse<unknown>> => {
+    dispatch({ type: 'AUTH_START' });
+    try {
+      const response = await authService.createWallet({
+        email,
+        password,
+        full_name: fullName,
+      });
+      if (!response.success) {
+        dispatch({
+          type: 'AUTH_FAILURE',
+          payload: response.message || 'Wallet creation failed',
+        });
+      }
+      return response;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Wallet creation failed';
+      dispatch({ type: 'AUTH_FAILURE', payload: msg });
+      return {
+        success: false,
+        message: msg,
+        data: null,
+        error: msg,
+      };
+    }
+  };
+
+  const signin = async (
+    email: string,
+    password: string,
+    rememberMe = true
+  ): Promise<AuthApiResponse<unknown>> => {
+    dispatch({ type: 'AUTH_START' });
+    try {
+      const response = await authService.signin({ email, password });
+      if (response.success && response.data) {
+        const { session } = response.data as { session: Session };
+        await authService.setTokens(
+          session.access_token,
+          session.refresh_token,
+          session.expires_at
+        );
+
+        const userResponse = await authService.getCurrentUser();
+        if (userResponse.success && userResponse.data) {
+          const wallet: Wallet = {
+            id: userResponse.data.wallet_id || 'wallet_id',
+            address: userResponse.data.wallet_address,
+            chain_type: userResponse.data.chain_type || 'ethereum',
+          };
+          dispatch({
+            type: 'AUTH_SUCCESS',
+            payload: {
+              user: userResponse.data,
+              wallet,
+              session,
+            },
+          });
+        }
+      } else {
+        dispatch({
+          type: 'AUTH_FAILURE',
+          payload: response.message || 'Signin failed',
+        });
+      }
+      return response;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Signin failed';
+      dispatch({ type: 'AUTH_FAILURE', payload: msg });
+      return {
+        success: false,
+        message: msg,
+        data: null,
+        error: msg,
+      };
+    }
+  };
+
+  const signinWithGoogle = async (): Promise<void> => {
+    try {
+      const response = await authService.initiateGoogleAuth();
+      if (response.success && response.data?.url) {
+        const WebBrowser = await import('expo-web-browser');
+        // Open Google OAuth URL (lisar://auth/callback) TODO: ensure backend supports mobile redirect
+        await WebBrowser.openAuthSessionAsync(
+          response.data.url,
+          'lisar://auth/callback'
+        );
+      } else {
+        dispatch({
+          type: 'AUTH_FAILURE',
+          payload: response.message || 'Google OAuth failed',
+        });
+      }
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : 'Google OAuth failed';
+      dispatch({ type: 'AUTH_FAILURE', payload: msg });
+    }
+  };
+
+  const logout = async (): Promise<void> => {
+    await authService.logout();
+    dispatch({ type: 'AUTH_LOGOUT' });
+  };
+
+  const forgotPassword = async (
+    email: string
+  ): Promise<AuthApiResponse<unknown>> => {
+    try {
+      return await authService.forgotPassword({ email });
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : 'Failed to send reset email';
+      return { success: false, message: msg, data: null, error: msg };
+    }
+  };
+
+  const clearError = (): void => {
+    dispatch({ type: 'AUTH_CLEAR_ERROR' });
+  };
+
+  const refreshUser = async (): Promise<void> => {
+    try {
+      const response = await authService.getCurrentUser();
+      if (response.success && response.data) {
+        dispatch({ type: 'AUTH_UPDATE_USER', payload: response.data });
+      }
+    } catch {
+      // Silent fail
+    }
+  };
+
+  const value: AuthContextType = {
+    state,
+    createWallet,
+    signin,
+    signinWithGoogle,
+    logout,
+    forgotPassword,
+    clearError,
+    refreshUser,
+  };
+
+  return (
+    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  );
+};
+
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
