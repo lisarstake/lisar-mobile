@@ -9,22 +9,23 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
+  Image,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
-import { Ionicons } from '@expo/vector-icons';
+import { useAlert } from '../contexts/AlertContext';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { COLORS } from '../theme/colors';
+import { GoogleLogo } from '../components/ui/GoogleLogo';
 
 export const LoginScreen: React.FC<{
   navigation: { navigate: (name: string, params?: object) => void };
 }> = ({ navigation }) => {
   const { signin, signinWithGoogle, state } = useAuth();
+  const { showError } = useAlert();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // When state.isAuthenticated becomes true, AppNavigator switches to Wallet automatically
 
   const handleSubmit = async () => {
     if (!email || !password || isSubmitting) return;
@@ -34,13 +35,13 @@ export const LoginScreen: React.FC<{
       if (response.success) {
         // Auth state update will switch navigator to Wallet
       } else {
-        Alert.alert(
+        showError(
           'Something went wrong',
           response.error || 'Invalid email or password'
         );
       }
     } catch (error) {
-      Alert.alert(
+      showError(
         'Something went wrong',
         'Unable to connect. Please check your internet connection.'
       );
@@ -52,13 +53,9 @@ export const LoginScreen: React.FC<{
   const handleGoogleLogin = async () => {
     try {
       await signinWithGoogle();
-      // Google OAuth on mobile opens browser - callback handling may need backend support
-      Alert.alert(
-        'Google Sign-in',
-        'If sign-in completed in browser, you will be redirected back. Otherwise use email/password.'
-      );
+      
     } catch {
-      Alert.alert(
+      showError(
         'Something went wrong',
         'Failed to initiate Google sign-in.'
       );
@@ -86,7 +83,13 @@ export const LoginScreen: React.FC<{
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.logo}>Lisar</Text>
+        <View style={styles.logoContainer}>
+          <Image
+            source={require('../../assets/lisar-wordmark.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+        </View>
 
         <Text style={styles.title}>Log in to your account</Text>
         <Text style={styles.subtitle}>Welcome back! Please enter your details</Text>
@@ -118,11 +121,11 @@ export const LoginScreen: React.FC<{
               style={styles.eyeButton}
               onPress={() => setShowPassword(!showPassword)}
             >
-              <Ionicons
-                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={20}
-                color={COLORS.textMuted}
-              />
+              {showPassword ? (
+                <EyeOff size={20} color={COLORS.textMuted} />
+              ) : (
+                <Eye size={20} color={COLORS.textMuted} />
+              )}
             </TouchableOpacity>
           </View>
 
@@ -165,6 +168,7 @@ export const LoginScreen: React.FC<{
             style={styles.googleButton}
             onPress={handleGoogleLogin}
           >
+            <GoogleLogo size={20} />
             <Text style={styles.googleButtonText}>Sign in with Google</Text>
           </TouchableOpacity>
         </View>
@@ -191,16 +195,17 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 24,
-    paddingTop: 48,
-    paddingBottom: 40,
+    paddingVertical: 40,
+  },
+  logoContainer: {
+    alignItems: 'center',
+    marginBottom: 32,
   },
   logo: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: COLORS.text,
-    textAlign: 'center',
-    marginBottom: 32,
+    height: 24,
+    width: 80,
   },
   title: {
     fontSize: 24,
@@ -216,7 +221,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   form: {
-    marginBottom: 32,
+    marginBottom: 24,
   },
   label: {
     fontSize: 14,
@@ -229,7 +234,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 14,
     fontSize: 16,
     color: COLORS.text,
@@ -260,7 +265,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 14,
   },
   buttonDisabled: {
     backgroundColor: COLORS.disabled,
@@ -276,7 +281,7 @@ const styles = StyleSheet.create({
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 14,
   },
   dividerLine: {
     flex: 1,
@@ -289,12 +294,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   googleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
     borderWidth: 2,
     borderColor: COLORS.accent,
     backgroundColor: COLORS.bg,
     paddingVertical: 14,
     borderRadius: 12,
-    alignItems: 'center',
   },
   googleButtonText: {
     fontSize: 18,
@@ -305,7 +313,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 'auto',
+    marginTop: 24,
   },
   footerText: {
     color: COLORS.text,

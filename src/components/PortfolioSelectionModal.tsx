@@ -11,8 +11,9 @@ import {
   TouchableOpacity,
   Pressable,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { ChevronRight } from 'lucide-react-native';
+import Highyield3Svg from '../../assets/highyield-3.svg';
+import Highyield1Svg from '../../assets/highyield-1.svg';
 
 interface PortfolioSelectionModalProps {
   isOpen: boolean;
@@ -32,35 +33,33 @@ export const PortfolioSelectionModal: React.FC<PortfolioSelectionModalProps> = (
           <View style={styles.handle} />
           <Text style={styles.title}>Which portfolio?</Text>
 
-          <TouchableOpacity
-            style={styles.option}
-            onPress={() => {
-              onSelect('savings');
-              onClose();
-            }}
-            activeOpacity={0.8}
-          >
-            <View style={styles.optionIcon}>
-              <View style={[styles.optionIconInner, { backgroundColor: '#6da7fd' }]} />
-            </View>
-            <Text style={styles.optionText}>Savings</Text>
-            <Ionicons name="chevron-forward" size={18} color="#6b7280" />
-          </TouchableOpacity>
+          <View style={styles.options}>
+            <TouchableOpacity
+              style={styles.option}
+              onPress={() => {
+                onSelect('savings');
+                onClose();
+              }}
+              activeOpacity={0.8}
+            >
+              <Highyield3Svg width={48} height={48} />
+              <Text style={styles.optionText}>Savings</Text>
+              <ChevronRight size={18} color="#6b7280" />
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.option}
-            onPress={() => {
-              onSelect('growth');
-              onClose();
-            }}
-            activeOpacity={0.8}
-          >
-            <View style={styles.optionIcon}>
-              <View style={[styles.optionIconInner, { backgroundColor: COLORS.accent }]} />
-            </View>
-            <Text style={styles.optionText}>Growth</Text>
-            <Ionicons name="chevron-forward" size={18} color="#6b7280" />
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.option}
+              onPress={() => {
+                onSelect('growth');
+                onClose();
+              }}
+              activeOpacity={0.8}
+            >
+              <Highyield1Svg width={32} height={32} />
+              <Text style={styles.optionText}>Growth</Text>
+              <ChevronRight size={18} color="#6b7280" />
+            </TouchableOpacity>
+          </View>
         </Pressable>
       </Pressable>
     </Modal>
@@ -94,28 +93,18 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginBottom: 20,
   },
+  options: {
+    gap: 12,
+  },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
     paddingVertical: 14,
     paddingHorizontal: 12,
     backgroundColor: '#121212',
     borderRadius: 12,
     marginBottom: 12,
-  },
-  optionIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#2a2a2a',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  optionIconInner: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
   },
   optionText: {
     flex: 1,

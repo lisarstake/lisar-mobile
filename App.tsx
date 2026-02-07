@@ -1,4 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
+import { AlertProvider } from './src/contexts/AlertContext';
 import { AuthProvider } from './src/contexts/AuthContext';
 import { WalletProvider } from './src/contexts/WalletContext';
 import { DelegationProvider } from './src/contexts/DelegationContext';
@@ -12,7 +13,8 @@ import { AppNavigator } from './src/navigation/AppNavigator';
 
 export default function App() {
   return (
-    <AuthProvider>
+    <AlertProvider>
+      <AuthProvider>
       <WalletProvider>
         <DelegationProvider>
           <OrchestratorProvider>
@@ -32,5 +34,6 @@ export default function App() {
         </DelegationProvider>
       </WalletProvider>
     </AuthProvider>
+    </AlertProvider>
   );
 }

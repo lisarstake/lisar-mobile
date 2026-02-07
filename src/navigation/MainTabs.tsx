@@ -40,7 +40,7 @@ export const MainTabs: React.FC = () => {
         options={{
           tabBarLabel: 'Home',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
+            <Ionicons name="wallet" size={size} color={color} />
           ),
         }}
       />
@@ -50,7 +50,7 @@ export const MainTabs: React.FC = () => {
         options={{
           tabBarLabel: 'Interest',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="calculator-outline" size={size} color={color} />
+            <Ionicons name="calculator" size={size} color={color} />
           ),
         }}
       />
@@ -60,7 +60,7 @@ export const MainTabs: React.FC = () => {
         options={{
           tabBarLabel: 'Learn',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="play-circle-outline" size={size} color={color} />
+            <Ionicons name="chatbubbles" size={size} color={color} />
           ),
         }}
       />
@@ -70,7 +70,7 @@ export const MainTabs: React.FC = () => {
         options={{
           tabBarLabel: 'Earn',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cash-outline" size={size} color={color} />
+            <Ionicons name="cash" size={size} color={color} />
           ),
         }}
       />

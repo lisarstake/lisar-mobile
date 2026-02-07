@@ -7,8 +7,10 @@ import {
   TouchableOpacity,
   Pressable,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronRight } from 'lucide-react-native';
 import { COLORS } from '../theme/colors';
+import Highyield3Svg from '../../assets/highyield-3.svg';
+import Highyield1Svg from '../../assets/highyield-1.svg';
 
 interface AddCashModalProps {
   visible: boolean;
@@ -47,28 +49,26 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
               {(selectedAmount / 1000).toFixed(0)}K
             </Text>
           )}
-          <TouchableOpacity
-            style={styles.option}
-            onPress={() => handleSelect('savings')}
-            activeOpacity={0.8}
-          >
-            <View style={styles.optionIcon}>
-              <Ionicons name="wallet-outline" size={24} color="#86B3F7" />
-            </View>
-            <Text style={styles.optionText}>Savings</Text>
-            <Ionicons name="chevron-forward" size={18} color="#6b7280" />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.option}
-            onPress={() => handleSelect('growth')}
-            activeOpacity={0.8}
-          >
-            <View style={styles.optionIcon}>
-              <Ionicons name="trending-up-outline" size={24} color={COLORS.accent} />
-            </View>
-            <Text style={styles.optionText}>Growth</Text>
-            <Ionicons name="chevron-forward" size={18} color="#6b7280" />
-          </TouchableOpacity>
+          <View style={styles.options}>
+            <TouchableOpacity
+              style={styles.option}
+              onPress={() => handleSelect('savings')}
+              activeOpacity={0.8}
+            >
+              <Highyield3Svg width={48} height={48} />
+              <Text style={styles.optionText}>Savings</Text>
+              <ChevronRight size={18} color="#6b7280" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.option}
+              onPress={() => handleSelect('growth')}
+              activeOpacity={0.8}
+            >
+              <Highyield1Svg width={32} height={32} />
+              <Text style={styles.optionText}>Growth</Text>
+              <ChevronRight size={18} color="#6b7280" />
+            </TouchableOpacity>
+          </View>
         </Pressable>
       </Pressable>
     </Modal>
@@ -107,23 +107,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginBottom: 20,
   },
+  options: {
+    gap: 12,
+  },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 16,
+    gap: 12,
+    paddingVertical: 14,
     paddingHorizontal: 12,
     backgroundColor: '#121212',
     borderRadius: 12,
     marginBottom: 12,
-  },
-  optionIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#2a2a2a',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
   },
   optionText: {
     flex: 1,

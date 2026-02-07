@@ -15,8 +15,12 @@ import { useWallet } from '../contexts/WalletContext';
 import { useCampaign } from '../contexts/CampaignContext';
 import { usePrices, getCurrencySymbol } from '../hooks/usePrices';
 import { Ionicons } from '@expo/vector-icons';
+import { ChevronRight } from 'lucide-react-native';
 import { AddCashModal } from '../components/AddCashModal';
 import { PortfolioSelectionModal } from '../components/PortfolioSelectionModal';
+import { LisarLines } from '../components/ui/LisarLines';
+import Highyield3Svg from '../../assets/highyield-3.svg';
+import Highyield1Svg from '../../assets/highyield-1.svg';
 import { useNotification } from '../contexts/NotificationContext';
 import { notificationService, SystemNotification } from '../services/notifications/notificationService';
 import { COLORS } from '../theme/colors';
@@ -173,6 +177,7 @@ export const HomeScreen: React.FC = () => {
       >
         {/* Total Balance Card */}
         <View style={styles.balanceCard}>
+          <LisarLines position="top-right" width={185} height={185} />
           <View style={styles.decorBlur1} />
           <View style={styles.decorBlur2} />
           <View style={styles.balanceContent}>
@@ -209,7 +214,7 @@ export const HomeScreen: React.FC = () => {
               onPress={() => setShowPortfolioModal(true)}
             >
               <Text style={styles.viewPortfolioText}>View Portfolio</Text>
-              <Ionicons name="chevron-forward" size={14} color={COLORS.accent} />
+              <ChevronRight size={14} color={COLORS.accent} />
             </TouchableOpacity>
           </View>
         </View>
@@ -340,6 +345,9 @@ export const HomeScreen: React.FC = () => {
             >
               <Text style={styles.savingsCardButtonText}>Start Saving</Text>
             </TouchableOpacity>
+            <View style={styles.cardImageWrap}>
+              <Highyield3Svg width={120} height={112} />
+            </View>
           </TouchableOpacity>
 
           {/* Growth Card - Green border */}
@@ -363,6 +371,9 @@ export const HomeScreen: React.FC = () => {
             >
               <Text style={styles.growthCardButtonText}>Start Earning</Text>
             </TouchableOpacity>
+            <View style={styles.growthCardImageWrap}>
+              <Highyield1Svg width={84} height={84} />
+            </View>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -482,7 +493,7 @@ const styles = StyleSheet.create({
     minHeight: 100,
     borderWidth: 1,
     borderColor: '#2a2a2a',
-    marginBottom: 16,
+    marginBottom: 0,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -544,7 +555,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     alignItems: 'center',
-    marginVertical: 16,
+    marginVertical: 10,
   },
   dividerLine: {
     width: 32,
@@ -673,7 +684,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: '30%',
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    height: 40,
+    paddingHorizontal: 10,
     borderRadius: 12,
     backgroundColor: '#0f0f0f',
     borderWidth: 1,
@@ -688,6 +700,7 @@ const styles = StyleSheet.create({
   },
   earnSection: {
     marginBottom: 24,
+    
   },
   savingsCard: {
     backgroundColor: '#6da7fd',
@@ -723,6 +736,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
+  cardImageWrap: {
+    position: 'absolute',
+    bottom: -20,
+    right: -20,
+    opacity: 0.8,
+  },
   growthCard: {
     backgroundColor: 'transparent',
     borderRadius: 20,
@@ -747,5 +766,11 @@ const styles = StyleSheet.create({
     color: '#000',
     fontSize: 12,
     fontWeight: '600',
+  },
+  growthCardImageWrap: {
+    position: 'absolute',
+    bottom: -5,
+    right: -5,
+    opacity: 0.8,
   },
 });
