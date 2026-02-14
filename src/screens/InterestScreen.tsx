@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CircleQuestionMark } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
 import { useStablesApy, FALLBACK_PERENA, FALLBACK_GROWTH } from '../hooks/useStablesApy';
@@ -126,10 +127,10 @@ export const InterestScreen: React.FC = () => {
       fallbackYearlyTotal) - numericAmount;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
@@ -139,7 +140,7 @@ export const InterestScreen: React.FC = () => {
             <Text style={styles.subtitle}>Calculate your potential earnings</Text>
           </View>
           <TouchableOpacity style={styles.helpButton}>
-            <Ionicons name="help-circle-outline" size={20} color="#86B3F7" />
+            <CircleQuestionMark size={16} color="#86B3F7" />
           </TouchableOpacity>
         </View>
 

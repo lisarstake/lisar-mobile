@@ -13,6 +13,8 @@ import { useWallet } from './WalletContext';
 import { useAuth } from './AuthContext';
 import { perenaService } from '../services/perena/perenaService';
 import { walletService } from '../services/wallet/walletService';
+import { mapleService } from '../services/maple/mapleService';
+import { env } from '../config/env';
 import { getEarliestUnbondingTime } from '../lib/unbondingTime';
 import type { DelegatorTransaction } from './DelegationContext';
 import type { OrchestratorItem } from '../services/delegation/delegationService';
@@ -135,41 +137,77 @@ export const PortfolioProvider: React.FC<PortfolioProviderProps> = ({ children }
     setPerenaPortfolioData(null);
 
     const entries: StakeEntry[] = [];
+    const maplePoolId = env.MAPLE_USDC_POOL_ID;
 
     try {
-      const solWalletResp = await walletService.getPrimaryWallet('solana');
-      if (!solWalletResp.success || !solWalletResp.wallet) {
-        setSavingsEntries([]);
-        setSavingsLoading(false);
-        setHasFetchedSavings(true);
-        return;
-      }
+      // Maple positions (Ethereum) - match web order
+      const ethWalletResp = await walletService.getPrimaryWallet('ethereum');
+      if (ethWalletResp.success && ethWalletResp.wallet) {
+        const ethAddress = ethWalletResp.wallet.wallet_address;
+        const mapleResp = await mapleService.getPositions(ethAddress, maplePoolId);
 
-      const solAddress = solWalletResp.wallet.wallet_address;
-
-      let perenaBalance = 0;
-      const portfolioResp = await perenaService.getPortfolio({ wallet: solAddress });
-      if (portfolioResp.success && portfolioResp.data) {
-        setPerenaPortfolioData(portfolioResp.data);
-        perenaBalance = portfolioResp.data.usdStarBalance ?? 0;
-      }
-
-      if (perenaBalance === 0) {
-        const balResp = await walletService.getSolanaBalance(solAddress);
-        if (balResp.success && balResp.balances?.['usd*']) {
-          perenaBalance = parseFloat(balResp.balances['usd*'].balance || '0') || 0;
+        if (
+          mapleResp.success &&
+          mapleResp.data?.hasPositions &&
+          mapleResp.data.positions &&
+          mapleResp.data.positions.length > 0
+        ) {
+          const totalAvailable = mapleResp.data.positions.reduce(
+            (sum, position) =>
+              sum + (parseFloat(position.availableBalance || '0') || 0),
+            0
+          );
+          if (totalAvailable > 0) {
+            let mapleApy = 0.065;
+            try {
+              const apyResp = await mapleService.getPoolApy(maplePoolId);
+              if (apyResp.success && apyResp.data?.weeklyApy != null) {
+                mapleApy = apyResp.data.weeklyApy / 100;
+              }
+            } catch {
+              // use default
+            }
+            entries.push({
+              id: `maple-${maplePoolId}`,
+              name: 'Maple',
+              yourStake: totalAvailable,
+              apy: mapleApy,
+              fee: 0,
+              isSavings: true,
+            });
+          }
         }
       }
 
-      if (perenaBalance > 0) {
-        entries.push({
-          id: 'perena-usd*',
-          name: 'Perena',
-          yourStake: perenaBalance,
-          apy: PERENA_APY_FALLBACK,
-          fee: 0,
-          isSavings: true,
-        });
+      // Perena positions (Solana)
+      const solWalletResp = await walletService.getPrimaryWallet('solana');
+      if (solWalletResp.success && solWalletResp.wallet) {
+        const solAddress = solWalletResp.wallet.wallet_address;
+
+        let perenaBalance = 0;
+        const portfolioResp = await perenaService.getPortfolio({ wallet: solAddress });
+        if (portfolioResp.success && portfolioResp.data) {
+          setPerenaPortfolioData(portfolioResp.data);
+          perenaBalance = portfolioResp.data.usdStarBalance ?? 0;
+        }
+
+        if (perenaBalance === 0) {
+          const balResp = await walletService.getSolanaBalance(solAddress);
+          if (balResp.success && balResp.balances?.['usd*']) {
+            perenaBalance = parseFloat(balResp.balances['usd*'].balance || '0') || 0;
+          }
+        }
+
+        if (perenaBalance > 0) {
+          entries.push({
+            id: 'perena-usd*',
+            name: 'Perena',
+            yourStake: perenaBalance,
+            apy: PERENA_APY_FALLBACK,
+            fee: 0,
+            isSavings: true,
+          });
+        }
       }
 
       setSavingsEntries(entries);

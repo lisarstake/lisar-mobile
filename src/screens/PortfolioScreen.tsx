@@ -6,8 +6,10 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronLeft, CircleQuestionMark, Eye, EyeOff, RefreshCw } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Highyield1Svg from '../../assets/highyield-1.svg';
+import Highyield3Svg from '../../assets/highyield-3.svg';
 import type { RouteProp } from '@react-navigation/native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useWalletCard } from '../contexts/WalletCardContext';
@@ -58,23 +60,22 @@ export const PortfolioScreen: React.FC = () => {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.headerBtn}>
-          <Ionicons name="chevron-back" size={24} color={COLORS.accent} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Portfolio</Text>
-        <TouchableOpacity onPress={handleHelp} style={styles.helpBtn}>
-          <Ionicons name="help-circle-outline" size={20} color="#86B3F7" />
-        </TouchableOpacity>
-      </View>
-
+    <View style={styles.container}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Wallet Card - matches web */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={handleBack} style={styles.headerBtn}>
+            <ChevronLeft size={24} color={COLORS.accent} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Portfolio</Text>
+          <TouchableOpacity onPress={handleHelp} style={styles.helpBtn}>
+            <CircleQuestionMark size={16} color="#86B3F7" />
+          </TouchableOpacity>
+        </View>
+        {/* Wallet Card - layout matches WalletDetailScreen card */}
         {card && (
           <View
             style={[
@@ -82,7 +83,7 @@ export const PortfolioScreen: React.FC = () => {
               isSavings ? styles.balanceCardSavings : styles.balanceCardGrowth,
             ]}
           >
-            <View style={styles.cardHeader}>
+            <View style={styles.cardTop}>
               <View style={styles.cardTitleRow}>
                 <Text
                   style={[
@@ -93,29 +94,28 @@ export const PortfolioScreen: React.FC = () => {
                   {card.title}
                 </Text>
                 <TouchableOpacity
-                  onPress={() => setShowBalance(!showBalance)}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  onPress={() => setShowBalance(!showBalance)}
                 >
-                  <Ionicons
-                    name={showBalance ? 'eye' : 'eye-off'}
-                    size={18}
-                    color={isSavings ? 'rgba(255,255,255,0.8)' : 'rgba(199,239,107,0.8)'}
-                  />
+                  {showBalance ? (
+                    <Eye size={18} color={isSavings ? 'rgba(255,255,255,0.8)' : 'rgba(199,239,107,0.8)'} />
+                  ) : (
+                    <EyeOff size={18} color={isSavings ? 'rgba(255,255,255,0.8)' : 'rgba(199,239,107,0.8)'} />
+                  )}
                 </TouchableOpacity>
               </View>
               <TouchableOpacity
-                onPress={handleCurrencyToggle}
                 style={[
                   styles.currencyBtn,
                   isSavings ? styles.currencyBtnSavings : styles.currencyBtnGrowth,
                 ]}
+                onPress={handleCurrencyToggle}
               >
                 <Text style={styles.currencyBtnText}>{displayCurrency}</Text>
-                <Ionicons
-                  name="refresh"
+                <RefreshCw
                   size={12}
-                  color="rgba(255,255,255,0.9)"
-                  style={isCurrencyRotating ? { transform: [{ rotate: '360deg' }] } : undefined}
+                  color={isSavings ? '#fff' : 'rgba(255,255,255,0.9)'}
+                  style={isCurrencyRotating ? styles.currencyIconRotate : undefined}
                 />
               </TouchableOpacity>
             </View>
@@ -126,7 +126,14 @@ export const PortfolioScreen: React.FC = () => {
               ) : (
                 <>
                   {showBalance && displayCurrency === 'NGN' && (
-                    <Text style={styles.balancePrefix}>{displayFiatSymbol}</Text>
+                    <Text
+                      style={[
+                        styles.balanceSymbol,
+                        isSavings ? styles.cardTitleSavings : styles.cardTitleGrowth,
+                      ]}
+                    >
+                      {displayFiatSymbol}
+                    </Text>
                   )}
                   <Text style={styles.balanceAmount}>
                     {showBalance
@@ -141,7 +148,12 @@ export const PortfolioScreen: React.FC = () => {
                       : '••••'}
                   </Text>
                   {showBalance && displayCurrency !== 'NGN' && (
-                    <Text style={styles.balanceSuffix}>
+                    <Text
+                      style={[
+                        styles.balanceUnit,
+                        isSavings ? styles.cardTitleSavings : styles.cardTitleGrowth,
+                      ]}
+                    >
                       {isSavings ? 'USD' : 'LPT'}
                     </Text>
                   )}
@@ -149,12 +161,7 @@ export const PortfolioScreen: React.FC = () => {
               )}
             </View>
 
-            <View
-              style={[
-                styles.interestChip,
-                isSavings ? styles.interestChipSavings : styles.interestChipGrowth,
-              ]}
-            >
+            <View style={styles.interestBlock}>
               <Text style={styles.interestLabel}>Interest earned</Text>
               <Text style={styles.interestValue}>
                 {displayFiatSymbol}
@@ -168,10 +175,20 @@ export const PortfolioScreen: React.FC = () => {
                 <Text style={styles.interestApy}> at ({card.apyPercent}% p.a)</Text>
               </Text>
             </View>
+
+            {isSavings ? (
+              <View style={styles.cardImageWrap} pointerEvents="none">
+                <Highyield3Svg width={120} height={112} />
+              </View>
+            ) : (
+              <View style={styles.cardImageWrapGrowth} pointerEvents="none">
+                <Highyield1Svg width={84} height={84} />
+              </View>
+            )}
           </View>
         )}
 
-        {/* Summary & My Vest - matches web grid */}
+        {/* Summary & My Vest */}
         <View style={styles.cardsRow}>
           <View style={styles.miniCard}>
             <Text style={styles.miniCardTitle}>Summary</Text>
@@ -211,11 +228,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 0,
     paddingVertical: 16,
   },
   headerBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: COLORS.text },
+  headerTitle: { fontSize: 18, fontWeight: '500', color: COLORS.text },
   helpBtn: {
     width: 40,
     height: 40,
@@ -225,12 +242,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: { flex: 1 },
-  scrollContent: { padding: 24, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
   balanceCard: {
     borderRadius: 16,
-    padding: 20,
+    padding: 18,
     marginBottom: 24,
+    marginTop: 5,
     minHeight: 160,
+    overflow: 'hidden',
   },
   balanceCardSavings: {
     backgroundColor: '#6da7fd',
@@ -242,13 +261,17 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'rgba(199, 239, 107, 0.3)',
   },
-  cardHeader: {
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 0,
+  },
+  cardTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
+    gap: 6,
   },
-  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cardTitle: { fontSize: 14, fontWeight: '500' },
   cardTitleSavings: { color: 'rgba(255,255,255,0.9)' },
   cardTitleGrowth: { color: 'rgba(255,255,255,0.8)' },
@@ -258,26 +281,65 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 6,
   },
   currencyBtnSavings: { backgroundColor: 'rgba(255,255,255,0.2)' },
   currencyBtnGrowth: { backgroundColor: 'rgba(255,255,255,0.1)' },
-  currencyBtnText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.9)' },
-  balanceRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 12 },
-  balancePrefix: { fontSize: 20, fontWeight: '700', color: 'rgba(255,255,255,0.9)', marginRight: 2 },
-  balanceAmount: { fontSize: 20, fontWeight: '700', color: 'rgba(255,255,255,0.9)' },
-  balanceSuffix: { fontSize: 14, color: 'rgba(255,255,255,0.7)', marginLeft: 4 },
-  interestChip: {
+  currencyBtnText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#fff',
+  },
+  currencyIconRotate: { transform: [{ rotate: '360deg' }] },
+  balanceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginBottom: 8,
+  },
+  balanceSymbol: { fontSize: 20, fontWeight: '700', marginRight: 2 },
+  balanceAmount: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.9)',
+  },
+  balanceUnit: {
+    fontSize: 14,
+    marginLeft: 3,
+    color: 'rgba(255,255,255,0.7)',
+  },
+  interestBlock: {
+    position: 'absolute',
+    bottom: 10,
+    left: 10,
     alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.2)',
     borderRadius: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  interestChipSavings: { backgroundColor: 'rgba(255,255,255,0.2)' },
-  interestChipGrowth: { backgroundColor: 'rgba(255,255,255,0.1)' },
-  interestLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 10, marginBottom: 2 },
-  interestValue: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  interestApy: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '400', marginLeft: 4 },
+  interestLabel: {
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.8)',
+    marginBottom: 2,
+  },
+  interestValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  interestApy: { fontSize: 12, fontWeight: '400', color: 'rgba(255,255,255,0.7)' },
+  cardImageWrap: {
+    position: 'absolute',
+    bottom: -20,
+    right: -20,
+    opacity: 0.8,
+  },
+  cardImageWrapGrowth: {
+    position: 'absolute',
+    bottom: -5,
+    right: -5,
+    opacity: 0.8,
+  },
   cardsRow: { flexDirection: 'row', gap: 16, marginBottom: 24 },
   miniCard: {
     flex: 1,

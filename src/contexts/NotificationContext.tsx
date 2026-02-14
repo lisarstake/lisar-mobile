@@ -24,6 +24,7 @@ interface NotificationContextType {
   markAllAsRead: () => Promise<void>;
   markAsRead: (id: string) => Promise<void>;
   deleteNotification: (id: string) => Promise<void>;
+  clearAllNotifications: () => Promise<void>;
   refetch: () => Promise<void>;
 }
 
@@ -138,6 +139,20 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
     }
   }, [notifications]);
 
+  const clearAllNotifications = useCallback(async () => {
+    try {
+      await Promise.all(
+        notifications.map((n) => notificationService.deleteNotification(n.id))
+      );
+      setNotifications([]);
+      setTotal(0);
+      setUnreadCount(0);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to clear all');
+      throw err;
+    }
+  }, [notifications]);
+
   const refetch = useCallback(async () => {
     await Promise.all([fetchNotifications(), fetchUnreadCount()]);
   }, [fetchNotifications, fetchUnreadCount]);
@@ -165,6 +180,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
       markAllAsRead,
       markAsRead,
       deleteNotification,
+      clearAllNotifications,
       refetch,
     }),
     [
@@ -178,6 +194,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
       markAllAsRead,
       markAsRead,
       deleteNotification,
+      clearAllNotifications,
       refetch,
     ]
   );

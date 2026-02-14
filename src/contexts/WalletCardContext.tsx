@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useWallet } from './WalletContext';
+import { useDelegation } from './DelegationContext';
 import { usePrices } from '../hooks/usePrices';
 import { useStablesApy } from '../hooks/useStablesApy';
 import { usePerenaPortfolio } from '../hooks/usePerenaPortfolio';
@@ -49,6 +50,7 @@ export const WalletCardProvider: React.FC<{ children: ReactNode }> = ({ children
     stablesLoading,
     highyieldLoading,
   } = useWallet();
+  const { delegatorStakeProfile, isLoading: delegationLoading } = useDelegation();
   const { prices } = usePrices();
   const { perena: perenaApy, growth: growthApy, isLoading: apyLoading } = useStablesApy();
   const { data: perenaPortfolio } = usePerenaPortfolio(state.user?.wallet_address ?? null);
@@ -80,7 +82,13 @@ export const WalletCardProvider: React.FC<{ children: ReactNode }> = ({ children
   }, [showBalance]);
 
   const savingsBalance = stablesBalance ?? 0;
-  const stakingBalance = highyieldBalance ?? 0;
+  const stakingBalance = useMemo(() => {
+    const unstakedLpt = highyieldBalance ?? 0;
+    const stakedLpt = delegatorStakeProfile
+      ? parseFloat(delegatorStakeProfile.currentStake || '0')
+      : 0;
+    return unstakedLpt + stakedLpt;
+  }, [highyieldBalance, delegatorStakeProfile]);
 
   const cardData = useMemo<WalletCardData[]>(() => {
     const savingsDisplayValue =
@@ -125,7 +133,7 @@ export const WalletCardProvider: React.FC<{ children: ReactNode }> = ({ children
         projectedInterestUsd: stakingInterestUsd,
         projectedInterestNgn: stakingInterestNgn,
         apyPercent: growthApy !== null ? (growthApy * 100).toFixed(1) : '..',
-        isLoading: highyieldLoading,
+        isLoading: highyieldLoading || delegationLoading,
       },
     ];
   }, [
@@ -139,6 +147,7 @@ export const WalletCardProvider: React.FC<{ children: ReactNode }> = ({ children
     apyLoading,
     stablesLoading,
     highyieldLoading,
+    delegationLoading,
   ]);
 
   const displayFiatSymbol = displayCurrency === 'NGN' ? '₦' : '$';

@@ -1,12 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  HomeScreen,
-  InterestScreen,
-  LearnScreen,
-  EarnScreen,
-} from '../screens';
+import { HomeStack, InterestStack, LearnStack, EarnStack } from './TabStacks';
 import { COLORS } from '../theme/colors';
 
 export type MainTabParamList = {
@@ -18,6 +13,10 @@ export type MainTabParamList = {
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
+/**
+ * Bottom tab bar is always visible. Each tab has its own stack so the user
+ * can always switch between Home, Interest, Learn, and Earn from any screen.
+ */
 export const MainTabs: React.FC = () => {
   return (
     <Tab.Navigator
@@ -36,7 +35,7 @@ export const MainTabs: React.FC = () => {
     >
       <Tab.Screen
         name="Home"
-        component={HomeScreen}
+        component={HomeStack}
         options={{
           tabBarLabel: 'Home',
           tabBarIcon: ({ color, size }) => (
@@ -46,7 +45,7 @@ export const MainTabs: React.FC = () => {
       />
       <Tab.Screen
         name="Interest"
-        component={InterestScreen}
+        component={InterestStack}
         options={{
           tabBarLabel: 'Interest',
           tabBarIcon: ({ color, size }) => (
@@ -56,7 +55,7 @@ export const MainTabs: React.FC = () => {
       />
       <Tab.Screen
         name="Learn"
-        component={LearnScreen}
+        component={LearnStack}
         options={{
           tabBarLabel: 'Learn',
           tabBarIcon: ({ color, size }) => (
@@ -66,7 +65,7 @@ export const MainTabs: React.FC = () => {
       />
       <Tab.Screen
         name="Earn"
-        component={EarnScreen}
+        component={EarnStack}
         options={{
           tabBarLabel: 'Earn',
           tabBarIcon: ({ color, size }) => (

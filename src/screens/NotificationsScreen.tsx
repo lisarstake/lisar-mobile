@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,109 +6,208 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  RefreshControl,
   Modal,
+  Animated,
+  PanResponder,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
+import { Gift, Bell, ArrowDown, ArrowUp, SquareMinus, PiggyBank, Info, ChevronLeft, CircleQuestionMark } from 'lucide-react-native';
 import { useNotification } from '../contexts/NotificationContext';
 import { useTransactions } from '../contexts/TransactionContext';
+import { useIntentionalRefresh } from '../hooks/useRefresh';
 import type { TransactionData } from '../services/transactions/transactionService';
-import { formatTimeAgo } from '../lib/formatTimeAgo';
+import type { TransactionType } from '../services/transactions/transactionService';
+import { formatTimeAgo, getNotificationIcon } from '../lib/notifications';
 import { COLORS } from '../theme/colors';
+
+const SWIPE_THRESHOLD = 60;
 
 type ViewMode = 'notifications' | 'history';
 
+function getTransactionIcon(type: TransactionType) {
+  switch (type) {
+    case 'deposit':
+      return <ArrowDown size={20} color="#C7EF6B" />;
+    case 'withdrawal':
+      return <ArrowUp size={20} color="#FF6B6B" />;
+    case 'delegation':
+      return <PiggyBank size={20} color="#C7EF6B" />;
+    case 'undelegation':
+      return <SquareMinus size={20} color="#FF6B6B" />;
+    case 'mint':
+      return <PiggyBank size={20} color="#C7EF6B" />;
+    case 'burn':
+      return <SquareMinus size={20} color="#FF6B6B" />;
+    default:
+      return <PiggyBank size={20} color="#C7EF6B" />;
+  }
+}
+
+function getTransactionTitle(type: TransactionType): string {
+  switch (type) {
+    case 'deposit':
+      return 'Deposit';
+    case 'withdrawal':
+      return 'Send';
+    case 'delegation':
+      return 'Vest';
+    case 'undelegation':
+      return 'Redeem';
+    case 'mint':
+      return 'Vest';
+    case 'burn':
+      return 'Redeem';
+    default:
+      return 'Transaction';
+  }
+}
+
+function formatDate(dateString: string): string {
+  return new Date(dateString).toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
 export const NotificationsScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
-  const [viewMode, setViewMode] = useState<ViewMode>('notifications');
-  const [refreshing, setRefreshing] = useState(false);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'Notifications'>>();
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    route.params?.initialTab === 'history' ? 'history' : 'notifications'
+  );
+
+  React.useEffect(() => {
+    if (route.params?.initialTab === 'history') {
+      setViewMode('history');
+    }
+  }, [route.params?.initialTab]);
   const [showHelp, setShowHelp] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    id: string | null;
+    title: string;
+  }>({ id: null, title: '' });
+  const [clearAllConfirm, setClearAllConfirm] = useState(false);
 
   const {
     notifications,
     isLoading: loadingNotif,
     markAllAsRead,
+    deleteNotification,
+    clearAllNotifications,
     refetch: refetchNotifications,
   } = useNotification();
-  const { transactions, isLoading: loadingTx, refetch: refetchTransactions } = useTransactions();
+  const {
+    transactions,
+    isLoading: loadingTx,
+    error: transactionError,
+    refetch: refetchTransactions,
+  } = useTransactions();
 
   const onRefresh = async () => {
-    setRefreshing(true);
     await Promise.all([refetchNotifications(), refetchTransactions()]);
-    setRefreshing(false);
   };
-
-  const handleMarkAllAsRead = async () => {
-    await markAllAsRead();
-  };
+  const { refreshControl, onScrollForRefresh } = useIntentionalRefresh(onRefresh);
 
   const hasUnread = notifications.some((n) => !n.is_read);
 
-  const getTransactionIcon = (tx: TransactionData) => {
-    const isIn =
-      tx.transaction_type === 'deposit' ||
-      tx.transaction_type === 'mint' ||
-      tx.transaction_type === 'delegation';
-    return isIn ? 'arrow-down' : 'arrow-up';
+  const handleMarkAllAsRead = async () => {
+    try {
+      await markAllAsRead();
+    } catch {
+      // silent
+    }
   };
 
-  const getTransactionColor = (tx: TransactionData) => {
-    const isIn =
-      tx.transaction_type === 'deposit' ||
-      tx.transaction_type === 'mint' ||
-      tx.transaction_type === 'delegation';
-    return isIn ? COLORS.accent : '#ef4444';
+  const handleDeleteConfirm = async () => {
+    if (deleteConfirm.id) {
+      try {
+        await deleteNotification(deleteConfirm.id);
+        setDeleteConfirm({ id: null, title: '' });
+      } catch {
+        // silent
+      }
+    }
   };
+
+  const handleClearAllConfirm = async () => {
+    try {
+      await clearAllNotifications();
+      setClearAllConfirm(false);
+    } catch {
+      // silent
+    }
+  };
+
+  const handleTransactionClick = (tx: TransactionData) => {
+    navigation.navigate('TransactionDetail', { id: tx.id });
+  };
+
+  const transactionGroups = React.useMemo(() => {
+    const groups: Record<string, TransactionData[]> = {};
+    transactions.forEach((tx) => {
+      const date = new Date(tx.created_at).toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+      if (!groups[date]) groups[date] = [];
+      groups[date].push(tx);
+    });
+    return Object.entries(groups).map(([date, items]) => ({ date, transactions: items }));
+  }, [transactions]);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="chevron-back" size={24} color={COLORS.accent} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>
-          {viewMode === 'notifications' ? 'Notifications' : 'History'}
-        </Text>
-        <View style={styles.headerRight}>
-          {viewMode === 'notifications' &&
-            !loadingNotif &&
-            notifications.length > 0 &&
-            (hasUnread ? (
-              <TouchableOpacity onPress={handleMarkAllAsRead}>
-                <Text style={styles.readAllText}>Read all</Text>
-              </TouchableOpacity>
-            ) : null)}
-          {viewMode === 'history' && (
-            <TouchableOpacity
-              style={styles.helpButton}
-              onPress={() => setShowHelp(true)}
-            >
-              <Ionicons name="help-circle-outline" size={20} color="#86B3F7" />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
-      {/* Content */}
+    <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={COLORS.accent}
-          />
-        }
+        refreshControl={refreshControl}
+        onScroll={onScrollForRefresh}
+        scrollEventThrottle={16}
       >
+        <View style={styles.header}>
+          <TouchableOpacity  
+            onPress={() => navigation.goBack()}
+          >
+            <ChevronLeft size={24} color={COLORS.accent} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>
+            {viewMode === 'notifications' ? 'Notifications' : 'History'}
+          </Text>
+          <View style={styles.headerRight}>
+            {viewMode === 'notifications' &&
+              !loadingNotif &&
+              notifications.length > 0 &&
+              (hasUnread ? (
+                <TouchableOpacity onPress={handleMarkAllAsRead}>
+                  <Text style={styles.readAllText}>Read all</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity onPress={() => setClearAllConfirm(true)}>
+                  <Text style={styles.clearAllText}>Clear all</Text>
+                </TouchableOpacity>
+              ))}
+            {viewMode === 'history' && (
+              <TouchableOpacity
+                style={styles.helpButton}
+                onPress={() => setShowHelp(true)}
+              >
+                <CircleQuestionMark size={16} color="#86B3F7" />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
         {viewMode === 'notifications' ? (
           loadingNotif ? (
             <View style={styles.loadingContainer}>
@@ -116,51 +215,24 @@ export const NotificationsScreen: React.FC = () => {
             </View>
           ) : notifications.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Ionicons
-                name="notifications-outline"
-                size={48}
-                color="#86B3F7"
-                style={styles.emptyIcon}
-              />
+              <View style={styles.emptyIconWrap}>
+                <Info size={48} color="#86B3F7" />
+              </View>
               <Text style={styles.emptyTitle}>No notifications</Text>
               <Text style={styles.emptyText}>
-                You'll see notifications here when you have activity on your
-                account.
+                You'll see notifications here when you have activity on your account.
               </Text>
             </View>
           ) : (
             <View style={styles.list}>
               {notifications.map((n) => (
-                <View
+                <SwipeableNotificationRow
                   key={n.id}
-                  style={[
-                    styles.notifCard,
-                    !n.is_read && styles.notifCardUnread,
-                  ]}
-                >
-                  <View style={styles.notifIcon}>
-                    <Ionicons
-                      name="notifications-outline"
-                      size={20}
-                      color="#86B3F7"
-                    />
-                  </View>
-                  <View style={styles.notifContent}>
-                    <Text
-                      style={[
-                        styles.notifTitle,
-                        !n.is_read && styles.notifTitleUnread,
-                      ]}
-                    >
-                      {n.title}
-                    </Text>
-                    <Text style={styles.notifMessage}>{n.message}</Text>
-                    <Text style={styles.notifTime}>
-                      {formatTimeAgo(n.created_at)}
-                    </Text>
-                  </View>
-                  {!n.is_read && <View style={styles.unreadDot} />}
-                </View>
+                  notification={n}
+                  getNotificationIcon={getNotificationIcon}
+                  formatTimeAgo={formatTimeAgo}
+                  onSwipeDelete={() => setDeleteConfirm({ id: n.id, title: n.title })}
+                />
               ))}
             </View>
           )
@@ -170,51 +242,55 @@ export const NotificationsScreen: React.FC = () => {
               <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color={COLORS.accent} />
               </View>
-            ) : transactions.length === 0 ? (
+            ) : transactionError ? (
               <View style={styles.emptyContainer}>
-                <Ionicons
-                  name="time-outline"
-                  size={48}
-                  color="#86B3F7"
-                  style={styles.emptyIcon}
-                />
+                <Text style={styles.emptyTitle}>Error</Text>
+                <Text style={styles.emptyText}>{transactionError}</Text>
+              </View>
+            ) : transactionGroups.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <View style={styles.emptyIconWrap}>
+                  <Info size={48} color="#86B3F7" />
+                </View>
                 <Text style={styles.emptyTitle}>No transactions</Text>
-                <Text style={styles.emptyText}>
-                  Your transaction history will appear here.
-                </Text>
+                <Text style={styles.emptyText}>You haven't made any transactions yet.</Text>
               </View>
             ) : (
-              <View style={styles.list}>
-                {transactions.map((tx) => (
-                  <TouchableOpacity
-                    key={tx.id}
-                    style={styles.txCard}
-                    activeOpacity={0.8}
-                  >
-                    <View
-                      style={[
-                        styles.txIcon,
-                        { backgroundColor: `${getTransactionColor(tx)}20` },
-                      ]}
-                    >
-                      <Ionicons
-                        name={getTransactionIcon(tx) as any}
-                        size={20}
-                        color={getTransactionColor(tx)}
-                      />
-                    </View>
-                    <View style={styles.txContent}>
-                      <Text style={styles.txTitle}>
-                        {tx.transaction_type} • {tx.token_symbol}
-                      </Text>
-                      <Text style={styles.txAmount}>
-                        {tx.amount} {tx.token_symbol}
-                      </Text>
-                      <Text style={styles.txTime}>
-                        {formatTimeAgo(tx.created_at)} • {tx.status}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
+              <View style={styles.historyList}>
+                {transactionGroups.map((group, groupIndex) => (
+                  <View key={groupIndex} style={styles.historyGroup}>
+                    <Text style={styles.historyDateLabel}>{group.date}</Text>
+                    {group.transactions.map((tx) => {
+                      const isIn =
+                        tx.transaction_type === 'deposit' ||
+                        tx.transaction_type === 'delegation' ||
+                        tx.transaction_type === 'mint';
+                      const amountColor = isIn ? '#C7EF6B' : '#FF6B6B';
+                      const prefix = isIn ? '+' : '-';
+                      return (
+                        <TouchableOpacity
+                          key={tx.id}
+                          style={styles.txCard}
+                          activeOpacity={0.8}
+                          onPress={() => handleTransactionClick(tx)}
+                        >
+                          <View style={styles.txIconWrap}>
+                            {getTransactionIcon(tx.transaction_type)}
+                          </View>
+                          <View style={styles.txContent}>
+                            <Text style={styles.txTitle}>
+                              {getTransactionTitle(tx.transaction_type)}
+                            </Text>
+                            <Text style={styles.txDate}>{formatDate(tx.created_at)}</Text>
+                          </View>
+                          <Text style={[styles.txAmount, { color: amountColor }]}>
+                            {prefix}
+                            {parseFloat(tx.amount).toFixed(2)} {tx.token_symbol}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 ))}
               </View>
             )}
@@ -222,7 +298,6 @@ export const NotificationsScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      {/* Toggle */}
       <View style={[styles.toggleContainer, { bottom: 88 }]}>
         <View style={styles.togglePill}>
           <TouchableOpacity
@@ -260,7 +335,6 @@ export const NotificationsScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Help Modal */}
       <Modal
         visible={showHelp}
         transparent
@@ -280,6 +354,9 @@ export const NotificationsScreen: React.FC = () => {
             <Text style={styles.modalText}>
               Green arrows show money coming in, red arrows show money going out.
             </Text>
+            <Text style={styles.modalText}>
+              Click any transaction to see details like date, amount, and status.
+            </Text>
             <TouchableOpacity
               style={styles.modalCloseButton}
               onPress={() => setShowHelp(false)}
@@ -289,9 +366,143 @@ export const NotificationsScreen: React.FC = () => {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      <Modal
+        visible={deleteConfirm.id !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteConfirm({ id: null, title: '' })}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setDeleteConfirm({ id: null, title: '' })}
+        >
+          <View style={styles.confirmBox}>
+            <Text style={styles.confirmTitle}>Delete Notification</Text>
+            <Text style={styles.confirmMessage}>
+              Are you sure you want to delete? This action cannot be undone.
+            </Text>
+            <View style={styles.confirmButtons}>
+              <TouchableOpacity
+                style={styles.confirmCancelBtn}
+                onPress={() => setDeleteConfirm({ id: null, title: '' })}
+              >
+                <Text style={styles.confirmCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmDeleteBtn}
+                onPress={handleDeleteConfirm}
+              >
+                <Text style={styles.confirmDeleteText}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      <Modal
+        visible={clearAllConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setClearAllConfirm(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setClearAllConfirm(false)}
+        >
+          <View style={styles.confirmBox}>
+            <Text style={styles.confirmTitle}>Clear All Notifications</Text>
+            <Text style={styles.confirmMessage}>
+              Are you sure you want to delete all notifications? This action cannot be undone.
+            </Text>
+            <View style={styles.confirmButtons}>
+              <TouchableOpacity
+                style={styles.confirmCancelBtn}
+                onPress={() => setClearAllConfirm(false)}
+              >
+                <Text style={styles.confirmCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmDeleteBtn}
+                onPress={handleClearAllConfirm}
+              >
+                <Text style={styles.confirmDeleteText}>Clear All</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
+
+interface SwipeableNotificationRowProps {
+  notification: { id: string; title: string; message: string; type: string; is_read: boolean; created_at: string };
+  getNotificationIcon: (type: string) => React.ReactElement;
+  formatTimeAgo: (date: string) => string;
+  onSwipeDelete: () => void;
+}
+
+function SwipeableNotificationRow({
+  notification,
+  getNotificationIcon,
+  formatTimeAgo,
+  onSwipeDelete,
+}: SwipeableNotificationRowProps) {
+  const translateX = useRef(new Animated.Value(0)).current;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, g) => g.dx > 10 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderMove: (_, g) => {
+        if (g.dx > 0) {
+          translateX.setValue(Math.min(g.dx, 80));
+        }
+      },
+      onPanResponderRelease: (_, g) => {
+        if (g.dx > SWIPE_THRESHOLD) {
+          onSwipeDelete();
+        }
+        Animated.spring(translateX, {
+          toValue: 0,
+          useNativeDriver: true,
+          speed: 12,
+          bounciness: 0,
+        }).start();
+      },
+    })
+  ).current;
+
+  return (
+    <Animated.View
+      style={[
+        styles.notifCard,
+        !notification.is_read && styles.notifCardUnread,
+        { transform: [{ translateX }] },
+      ]}
+      {...panResponder.panHandlers}
+    >
+      <View style={styles.notifIconWrap}>
+        {getNotificationIcon(notification.type)}
+      </View>
+      <View style={styles.notifContent}>
+        <Text
+          style={[
+            styles.notifTitle,
+            !notification.is_read && styles.notifTitleUnread,
+          ]}
+        >
+          {notification.title}
+        </Text>
+        <Text style={styles.notifMessage}>{notification.message}</Text>
+        <Text style={styles.notifTime}>{formatTimeAgo(notification.created_at)}</Text>
+      </View>
+    </Animated.View>
+  );
+}
 
 const styles = StyleSheet.create({
   container: {
@@ -302,20 +513,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 0,
     paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2a2a2a',
   },
-  headerButton: { padding: 8 },
+ 
   headerTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '500',
     color: COLORS.text,
   },
-  headerRight: { minWidth: 80, alignItems: 'flex-end' },
+  headerRight: { minWidth: 0, alignItems: 'flex-end' },
   readAllText: {
     color: COLORS.accent,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  clearAllText: {
+    color: '#f87171',
     fontSize: 14,
     fontWeight: '500',
   },
@@ -340,7 +554,15 @@ const styles = StyleSheet.create({
     paddingVertical: 48,
     alignItems: 'center',
   },
-  emptyIcon: { marginBottom: 16 },
+  emptyIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#2a2a2a',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   emptyTitle: {
     color: COLORS.text,
     fontSize: 18,
@@ -353,20 +575,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 24,
   },
-  list: { gap: 12 },
+  list: { gap: 12,
+    paddingVertical: 10,
+   },
   notifCard: {
     flexDirection: 'row',
     backgroundColor: '#1a1a1a',
     borderRadius: 12,
-    padding: 16,
+    padding: 12,
     borderWidth: 1,
     borderColor: '#2a2a2a',
     marginBottom: 12,
+    alignItems: 'flex-start',
   },
   notifCardUnread: {
     borderColor: 'rgba(199, 239, 107, 0.3)',
   },
-  notifIcon: {
+  notifIconWrap: {
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -392,16 +617,17 @@ const styles = StyleSheet.create({
     color: '#6b7280',
     fontSize: 12,
   },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#ef4444',
-    marginLeft: 8,
-    alignSelf: 'center',
+  historyList: { marginBottom: 24 },
+  historyGroup: { marginBottom: 24 },
+  historyDateLabel: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 12,
   },
   txCard: {
     flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#1a1a1a',
     borderRadius: 12,
     padding: 16,
@@ -409,10 +635,11 @@ const styles = StyleSheet.create({
     borderColor: '#2a2a2a',
     marginBottom: 12,
   },
-  txIcon: {
+  txIconWrap: {
     width: 40,
     height: 40,
     borderRadius: 20,
+    backgroundColor: '#2a2a2a',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -422,16 +649,15 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 14,
     fontWeight: '600',
-    marginBottom: 4,
+    marginBottom: 2,
+  },
+  txDate: {
+    color: 'rgba(255,255,255,0.4)',
+    fontSize: 12,
   },
   txAmount: {
-    color: '#9ca3af',
-    fontSize: 13,
-    marginBottom: 4,
-  },
-  txTime: {
-    color: '#6b7280',
-    fontSize: 12,
+    fontSize: 14,
+    fontWeight: '600',
   },
   toggleContainer: {
     position: 'absolute',
@@ -500,4 +726,44 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  confirmBox: {
+    margin: 24,
+    backgroundColor: '#1a1a1a',
+    borderRadius: 16,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#2a2a2a',
+  },
+  confirmTitle: {
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  confirmMessage: {
+    color: '#9ca3af',
+    fontSize: 14,
+    lineHeight: 22,
+    marginBottom: 24,
+  },
+  confirmButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  confirmCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#2a2a2a',
+    alignItems: 'center',
+  },
+  confirmCancelText: { color: COLORS.text, fontSize: 16, fontWeight: '600' },
+  confirmDeleteBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#ef4444',
+    alignItems: 'center',
+  },
+  confirmDeleteText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

@@ -1,16 +1,20 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export type RootStackParamList = {
-  MainTabs: undefined;
+  HomeScreen: undefined;
+  InterestScreen: undefined;
+  LearnScreen: undefined;
+  EarnScreen: undefined;
   Profile: undefined;
   Campaign: undefined;
-  Notifications: undefined;
+  Notifications: { initialTab?: 'notifications' | 'history' };
   WalletDetail: { walletType: 'savings' | 'staking' };
-  Deposit: { walletType?: 'savings' | 'staking'; presetAmount?: number };
+  TransactionDetail: { id: string };
+  Deposit: { walletType?: 'savings' | 'staking'; presetAmount?: number; provider?: 'perena' | 'maple'; tierTitle?: string };
   DepositWebView: { url: string };
   OnchainDeposit: { walletType?: 'savings' | 'staking'; provider?: 'perena' | 'maple' };
-  Save: { walletType?: string; provider?: string };
-  Validator: undefined;
+  Save: { walletType?: string; provider?: string; tierTitle?: string };
+  Validator: { tierName?: string; tierNumber?: number; tierTitle?: string } | undefined;
   ValidatorDetails: { validatorId: string };
   Stake: { validatorId?: string };
   UnstakeAmount: { validatorId: string };
@@ -19,7 +23,7 @@ export type RootStackParamList = {
   Portfolio: { walletType?: 'savings' | 'staking' };
   PortfolioSummary: { walletType?: 'savings' | 'staking' };
   PortfolioPositions: { walletType?: 'savings' | 'staking' };
-  Withdraw: { walletType?: 'savings' | 'staking' };
+  Withdraw: { walletType?: 'savings' | 'staking'; provider?: 'maple' | 'perena'; tierTitle?: string; lptAmount?: string };
   LearnDetail: { slug: string };
   Login: undefined;
   Signup: undefined;

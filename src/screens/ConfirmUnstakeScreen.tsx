@@ -11,6 +11,7 @@ import {
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ChevronLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -92,20 +93,19 @@ export const ConfirmUnstakeScreen: React.FC = () => {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={COLORS.accent} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Confirm Unstake</Text>
-        <View style={styles.backBtn} />
-      </View>
-
+    <View style={styles.container}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <ChevronLeft size={24} color={COLORS.accent} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Confirm Unstake</Text>
+          <View style={styles.backBtn} />
+        </View>
         <View style={styles.amountSection}>
           <Text style={styles.amountText}>{amount} LPT</Text>
           <Text style={styles.fiatText}>≈ {currencySymbol}{fiatDisplay.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>
@@ -175,15 +175,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 0,
     paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2a2a2a',
   },
   backBtn: { padding: 8, minWidth: 40 },
   headerTitle: { fontSize: 18, fontWeight: '600', color: COLORS.text },
   scroll: { flex: 1 },
-  scrollContent: { padding: 24, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
   amountSection: { alignItems: 'center', paddingVertical: 24 },
   amountText: { fontSize: 32, fontWeight: '700', color: COLORS.text },
   fiatText: { color: 'rgba(255,255,255,0.7)', fontSize: 16, marginTop: 8 },

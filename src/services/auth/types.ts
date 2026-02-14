@@ -41,6 +41,15 @@ export interface ForgotPasswordResponse {
   success: boolean;
 }
 
+export interface UpdateProfileRequest {
+  full_name?: string;
+  img?: string;
+  DOB?: string;
+  country?: string;
+  state?: string;
+  fiat_type?: string;
+}
+
 export interface User {
   username?: string;
   is_totp_enabled?: boolean;

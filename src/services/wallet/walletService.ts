@@ -73,7 +73,7 @@ export const walletService = {
     const token = await getToken();
     if (!token) return { success: false, error: 'No authentication token found' };
     try {
-      const endpoint = chainType === 'solana' ? '/wallet/solana' : '/wallet/ethereum';
+      const endpoint = chainType === 'solana' ? '/wallet/primary/solana' : '/wallet/primary/ethereum';
       const res = await fetch(`${env.API_BASE_URL}${endpoint}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -182,6 +182,22 @@ export const walletService = {
       return { success: res.ok, error: json?.error ?? json?.message };
     } catch (e) {
       return { success: false, error: 'Failed to send token' };
+    }
+  },
+
+  async exportWallet(walletId: string): Promise<{ success: boolean; privateKey?: string }> {
+    const tokenAuth = await getToken();
+    if (!tokenAuth) return { success: false };
+    try {
+      const res = await fetch(`${env.API_BASE_URL}/wallet/${walletId}/export`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${tokenAuth}` },
+      });
+      const json = await res.json();
+      const privateKey = json?.privateKey ?? json?.data?.privateKey ?? '';
+      return { success: res.ok, privateKey };
+    } catch (e) {
+      return { success: false };
     }
   },
 };

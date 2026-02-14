@@ -15,6 +15,7 @@ import type {
   ForgotPasswordResponse,
   RefreshTokenRequest,
   RefreshTokenResponse,
+  UpdateProfileRequest,
   User,
 } from './types';
 
@@ -271,6 +272,89 @@ export class AuthService {
       AsyncStorage.getItem(AUTH_EXPIRY_KEY),
     ]);
     return { token, refreshToken, expiry };
+  }
+
+  async updateProfile(
+    request: UpdateProfileRequest
+  ): Promise<AuthApiResponse<User>> {
+    const token = await this.getStoredToken();
+    if (!token) {
+      return {
+        success: false,
+        message: 'No authentication token found',
+        data: null as unknown as User,
+        error: 'Authentication required',
+      };
+    }
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      const userId = payload.sub;
+      return this.makeRequest<User>(`/users/profile/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(request),
+      });
+    } catch {
+      return {
+        success: false,
+        message: 'Failed to decode authentication token',
+        data: null as unknown as User,
+        error: 'Token decode error',
+      };
+    }
+  }
+
+  /**
+   * Upload profile image to Cloudinary (React Native: pass uri from image picker).
+   * Optionally pass type and fileName for the part.
+   */
+  async uploadProfileImage(params: {
+    uri: string;
+    type?: string;
+    fileName?: string;
+  }): Promise<AuthApiResponse<{ imageUrl: string }>> {
+    const { uri, type = 'image/jpeg', fileName = 'photo.jpg' } = params;
+    try {
+      const formData = new FormData();
+      formData.append('file', {
+        uri,
+        type,
+        name: fileName,
+      } as unknown as Blob);
+      formData.append('upload_preset', 'lisar_profiles');
+      formData.append('folder', 'lisar-profiles');
+
+      const response = await fetch(
+        'https://api.cloudinary.com/v1_1/dgz4c3ahz/image/upload',
+        {
+          method: 'POST',
+          body: formData,
+          headers: {},
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.secure_url) {
+        return {
+          success: true,
+          message: 'Image uploaded successfully',
+          data: { imageUrl: data.secure_url },
+        };
+      }
+      return {
+        success: false,
+        message: data.error?.message || 'Failed to upload image',
+        data: null as unknown as { imageUrl: string },
+        error: data.error?.message,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: 'Failed to upload image',
+        data: null as unknown as { imageUrl: string },
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
   }
 }
 

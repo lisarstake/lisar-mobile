@@ -9,8 +9,11 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  Image,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronLeft, CircleQuestionMark, Info } from 'lucide-react-native';
+import Highyield1Svg from '../../assets/highyield-1.svg';
+import { env } from '../config/env';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -22,6 +25,7 @@ import { ErrorDrawer } from '../components/ui/ErrorDrawer';
 import { SuccessDrawer } from '../components/ui/SuccessDrawer';
 import { formatEarnings, formatStables } from '../lib/formatters';
 import { perenaService } from '../services/perena/perenaService';
+import { mapleService } from '../services/maple/mapleService';
 import { totpService } from '../services/totp/totpService';
 import { walletService } from '../services/wallet/walletService';
 import { COLORS } from '../theme/colors';
@@ -85,26 +89,79 @@ export const PortfolioPositionsScreen: React.FC = () => {
 
   const doRedeem = async () => {
     if (!selectedEntry) return;
+    const isMaple = selectedEntry.name.toLowerCase().includes('maple');
     setIsProcessing(true);
     try {
-      const walletResp = await walletService.getPrimaryWallet('solana');
-      if (!walletResp.success || !walletResp.wallet) {
-        setErrorMessage('Solana wallet not found. Please create a wallet first.');
-        setShowErrorDrawer(true);
-        return;
-      }
-      const burnRes = await perenaService.burn({
-        walletId: walletResp.wallet.wallet_id,
-        walletAddress: walletResp.wallet.wallet_address,
-        usdStarAmount: selectedEntry.yourStake,
-      });
-      if (burnRes.success) {
-        setSuccessMessage('Withdrawal successful! Your USDC will be available in your wallet shortly.');
-        setShowSuccessDrawer(true);
-        await Promise.all([refetchWallet(), refetchPortfolio(), refetchTransactions()]);
+      if (isMaple) {
+        const ethWalletResp = await walletService.getPrimaryWallet('ethereum');
+        if (!ethWalletResp.success || !ethWalletResp.wallet) {
+          setErrorMessage('Ethereum wallet not found. Please create a wallet first.');
+          setShowErrorDrawer(true);
+          return;
+        }
+        const { wallet_address: ethAddress, wallet_id: ethWalletId } = ethWalletResp.wallet;
+        const maplePoolId = env.MAPLE_USDC_POOL_ID;
+        const positionsResp = await mapleService.getPositions(ethAddress, maplePoolId);
+
+        if (
+          !positionsResp.success ||
+          !positionsResp.data?.hasPositions ||
+          !positionsResp.data.positions ||
+          positionsResp.data.positions.length === 0
+        ) {
+          setErrorMessage('No positions found. Please try again.');
+          setShowErrorDrawer(true);
+          return;
+        }
+
+        const totalShares = positionsResp.data.positions.reduce(
+          (sum, position) =>
+            sum + (parseFloat(position.redeemableSharesRaw || '0') || 0),
+          0
+        );
+        if (totalShares <= 0) {
+          setErrorMessage('No shares available for withdrawal.');
+          setShowErrorDrawer(true);
+          return;
+        }
+
+        const redeemResp = await mapleService.requestRedeem({
+          walletId: ethWalletId,
+          walletAddress: ethAddress,
+          poolAddress: maplePoolId,
+          shares: totalShares.toString(),
+        });
+
+        if (redeemResp.success) {
+          setSuccessMessage(
+            'Withdrawal request submitted successfully. Your funds will be available after processing.'
+          );
+          setShowSuccessDrawer(true);
+          await Promise.all([refetchWallet(), refetchPortfolio(), refetchTransactions()]);
+        } else {
+          setErrorMessage(redeemResp.error ?? 'Failed to request withdrawal. Please try again.');
+          setShowErrorDrawer(true);
+        }
       } else {
-        setErrorMessage(burnRes.error ?? 'Failed to withdraw. Please try again.');
-        setShowErrorDrawer(true);
+        const walletResp = await walletService.getPrimaryWallet('solana');
+        if (!walletResp.success || !walletResp.wallet) {
+          setErrorMessage('Solana wallet not found. Please create a wallet first.');
+          setShowErrorDrawer(true);
+          return;
+        }
+        const burnRes = await perenaService.burn({
+          walletId: walletResp.wallet.wallet_id,
+          walletAddress: walletResp.wallet.wallet_address,
+          usdStarAmount: selectedEntry.yourStake,
+        });
+        if (burnRes.success) {
+          setSuccessMessage('Withdrawal successful! Your USDC will be available in your wallet shortly.');
+          setShowSuccessDrawer(true);
+          await Promise.all([refetchWallet(), refetchPortfolio(), refetchTransactions()]);
+        } else {
+          setErrorMessage(burnRes.error ?? 'Failed to withdraw. Please try again.');
+          setShowErrorDrawer(true);
+        }
       }
     } catch (e) {
       setErrorMessage(e instanceof Error ? e.message : 'An error occurred. Please try again.');
@@ -128,25 +185,24 @@ export const PortfolioPositionsScreen: React.FC = () => {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
-          <Ionicons name="chevron-back" size={24} color={COLORS.accent} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Vest</Text>
-        <TouchableOpacity
-          onPress={() => setShowHelpDrawer(true)}
-          style={styles.helpBtn}
-        >
-          <Ionicons name="help-circle-outline" size={20} color="#86B3F7" />
-        </TouchableOpacity>
-      </View>
-
+    <View style={styles.container}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
+            <ChevronLeft size={24} color={COLORS.accent} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>My Vest</Text>
+          <TouchableOpacity
+            onPress={() => setShowHelpDrawer(true)}
+            style={styles.helpBtn}
+          >
+            <CircleQuestionMark size={16} color="#86B3F7" />
+          </TouchableOpacity>
+        </View>
         <Text style={styles.sectionTitle}>Active vests</Text>
 
         {isLoading ? (
@@ -157,7 +213,7 @@ export const PortfolioPositionsScreen: React.FC = () => {
         ) : stakeEntries.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIconWrap}>
-              <Ionicons name="information-circle" size={48} color="#86B3F7" />
+              <Info size={48} color="#86B3F7" />
             </View>
             <Text style={styles.emptyTitle}>No active positions</Text>
             <Text style={styles.emptyDesc}>
@@ -165,48 +221,69 @@ export const PortfolioPositionsScreen: React.FC = () => {
             </Text>
           </View>
         ) : (
-          stakeEntries.map((entry) => (
-            <TouchableOpacity
-              key={entry.id}
-              style={styles.entryCard}
-              onPress={() => handleEntryPress(entry)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.entryRow}>
-                <View style={styles.entryLeft}>
-                  <View style={styles.entryAvatar}>
-                    <Text style={styles.entryAvatarText}>
-                      {entry.name.charAt(0).toUpperCase()}
-                    </Text>
+          stakeEntries.map((entry) => {
+            const isPerena = entry.name.toLowerCase().includes('perena');
+            const isMaple = entry.name.toLowerCase().includes('maple');
+            const displayName = isMaple
+              ? 'USD Base'
+              : isPerena
+                ? 'USD Plus'
+                : entry.name.length > 20
+                  ? `${entry.name.substring(0, 16)}..`
+                  : entry.name;
+            return (
+              <TouchableOpacity
+                key={entry.id}
+                style={styles.entryCard}
+                onPress={() => handleEntryPress(entry)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.entryRow}>
+                  <View style={styles.entryLeft}>
+                    <View style={styles.entryAvatar}>
+                      {isPerena ? (
+                        <Image
+                          source={{ uri: `${env.WEB_APP_URL}/perena2.png` }}
+                          style={styles.entryAvatarImg}
+                          resizeMode="contain"
+                        />
+                      ) : isMaple ? (
+                        <Image
+                          source={{ uri: `${env.WEB_APP_URL}/maple.svg` }}
+                          style={styles.entryAvatarImg}
+                          resizeMode="contain"
+                        />
+                      ) : (
+                        <Highyield1Svg width={40} height={40} />
+                      )}
+                    </View>
+                    <View>
+                      <Text style={styles.entryName} numberOfLines={1}>
+                        {displayName}
+                      </Text>
+                      <Text style={styles.entryStake}>
+                        {entry.isSavings
+                          ? formatStables(entry.yourStake)
+                          : formatEarnings(entry.yourStake)}{' '}
+                        {entry.isSavings ? 'USDC' : 'LPT'}
+                      </Text>
+                    </View>
                   </View>
-                  <View>
-                    <Text style={styles.entryName} numberOfLines={1}>
-                      {entry.name.length > 20
-                        ? `${entry.name.substring(0, 16)}..`
-                        : entry.name}
+                  <View style={styles.entryRight}>
+                    <Text
+                      style={[
+                        styles.entryApy,
+                        { color: entry.isSavings ? '#86B3F7' : COLORS.accent },
+                      ]}
+                    >
+                      {(entry.apy * 100).toFixed(1)}% APY
                     </Text>
-                    <Text style={styles.entryStake}>
-                      {entry.isSavings
-                        ? formatStables(entry.yourStake)
-                        : formatEarnings(entry.yourStake)}{' '}
-                      {entry.isSavings ? 'USDC' : 'LPT'}
-                    </Text>
+                    <Text style={styles.entryFee}>{(entry.fee * 100).toFixed(1)}% fee</Text>
                   </View>
                 </View>
-                <View style={styles.entryRight}>
-                  <Text
-                    style={[
-                      styles.entryApy,
-                      { color: entry.isSavings ? '#86B3F7' : COLORS.accent },
-                    ]}
-                  >
-                    {(entry.apy * 100).toFixed(1)}% APY
-                  </Text>
-                  <Text style={styles.entryFee}>{(entry.fee * 100).toFixed(1)}% fee</Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          ))
+              </TouchableOpacity>
+            );
+          })
         )}
       </ScrollView>
 
@@ -343,7 +420,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 0,
     paddingVertical: 16,
   },
   headerBtn: { padding: 8, minWidth: 40 },
@@ -357,7 +434,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: { flex: 1 },
-  scrollContent: { padding: 24, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
   sectionTitle: {
     color: 'rgba(255,255,255,0.7)',
     fontSize: 14,
@@ -386,7 +463,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#2a2a2a',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  entryAvatarImg: { width: 40, height: 40 },
   entryAvatarText: { color: COLORS.accent, fontSize: 16, fontWeight: '600' },
   entryName: { color: '#f3f4f6', fontSize: 16, fontWeight: '500', maxWidth: 140 },
   entryStake: { color: '#9ca3af', fontSize: 12, marginTop: 2 },

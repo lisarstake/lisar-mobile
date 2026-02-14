@@ -8,6 +8,7 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ChevronLeft, CircleQuestionMark } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCampaign } from '../contexts/CampaignContext';
 import { COLORS } from '../theme/colors';
@@ -26,29 +27,27 @@ export const CampaignScreen: React.FC<{
       (status.enrollment && Object.keys(status.enrollment).length > 0));
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation?.goBack()}
-        >
-          <Ionicons name="chevron-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Early Savers</Text>
-        <TouchableOpacity
-          style={styles.helpButton}
-          onPress={() => setShowHelp(!showHelp)}
-        >
-          <Ionicons name="help-circle-outline" size={22} color="#86B3F7" />
-        </TouchableOpacity>
-      </View>
-
+    <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation?.goBack()}
+          >
+            <ChevronLeft size={24} color={COLORS.accent} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Early Savers</Text>
+          <TouchableOpacity
+            style={styles.helpButton}
+            onPress={() => setShowHelp(!showHelp)}
+          >
+            <CircleQuestionMark size={16} color="#86B3F7" />
+          </TouchableOpacity>
+        </View>
         <View style={styles.card}>
           <Image
             source={require('../../assets/campaign.jpg')}
@@ -82,10 +81,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 0,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2a2a2a',
   },
   backButton: {
     padding: 8,

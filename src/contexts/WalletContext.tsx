@@ -4,6 +4,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
   ReactNode,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -29,6 +30,12 @@ const getAuthToken = async (): Promise<string | null> => {
   return AsyncStorage.getItem('auth_token');
 };
 
+/**
+ * Fetches balances to match web AllWalletPage / WalletContext:
+ * - Stables: Solana (USDC + USDT + USD*) + Ethereum (USDC + USDT)
+ * - High yield: Ethereum wallet LPT balance only (unstaked)
+ * Staked LPT is from DelegationContext.delegatorStakeProfile.currentStake.
+ */
 export const WalletProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
@@ -41,6 +48,8 @@ export const WalletProvider: React.FC<{ children: ReactNode }> = ({
   const [highyieldLoading, setHighyieldLoading] = useState(false);
   const [lptLoading, setLptLoading] = useState(false);
   const [usdcLoading, setUsdcLoading] = useState(false);
+  const stablesLoadingRef = useRef(false);
+  const highyieldLoadingRef = useRef(false);
 
   const fetchBalances = useCallback(async () => {
     if (!state.user?.wallet_address) {
@@ -58,84 +67,127 @@ export const WalletProvider: React.FC<{ children: ReactNode }> = ({
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     };
+    const base = env.API_BASE_URL;
 
-    try {
+    const loadStables = async () => {
+      if (stablesLoadingRef.current) return;
+      stablesLoadingRef.current = true;
       setStablesLoading(true);
-      setHighyieldLoading(true);
-
-      const [perenaRes, delegationRes] = await Promise.allSettled([
-        fetch(`${env.API_BASE_URL}/perena/portfolio`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ wallet: state.user.wallet_address }),
-        }),
-        fetch(
-          `${env.API_BASE_URL}/delegation/stake-profile/${state.user.wallet_address}`,
-          { headers }
-        ),
-      ]);
-
-      if (perenaRes.status === 'fulfilled' && perenaRes.value.ok) {
-        const data = await perenaRes.value.json();
-        const portfolio = data?.data ?? data;
-        const total = portfolio?.netValue ?? portfolio?.usdStarBalance ?? portfolio?.totalBalance ?? 0;
-        setStablesBalance(Number(total) || 0);
-      } else {
-        setStablesBalance(0);
-      }
-
-      if (delegationRes.status === 'fulfilled' && delegationRes.value.ok) {
-        const data = await delegationRes.value.json();
-        const profile = data?.data ?? data;
-        const stake = profile?.currentStake ?? profile?.totalStake ?? 0;
-        setHighyieldBalance(parseFloat(String(stake)) || 0);
-      } else {
-        setHighyieldBalance(0);
-      }
-
-      setLptLoading(true);
-      setUsdcLoading(true);
       try {
-        const [lptRes, usdcRes] = await Promise.all([
-          fetch(
-            `${env.API_BASE_URL}/wallet/balance?walletAddress=${state.user.wallet_address}&token=LPT&chainId=42161`,
-            { headers }
-          ),
-          fetch(
-            `${env.API_BASE_URL}/wallet/balance?walletAddress=${state.user.wallet_address}&token=USDC&chainId=1`,
-            { headers }
-          ),
+        const [solRes, ethRes] = await Promise.allSettled([
+          fetch(`${base}/wallet/primary/solana`, { headers }),
+          fetch(`${base}/wallet/primary/ethereum`, { headers }),
         ]);
+
+        let solStableBalance = 0;
+        let evmStableBalance = 0;
+
+        if (solRes.status === 'fulfilled' && solRes.value.ok) {
+          const solData = await solRes.value.json();
+          const solWallet = solData?.wallet ?? solData?.data?.wallet;
+          const solAddress = solWallet?.wallet_address;
+          if (solAddress) {
+            const balanceRes = await fetch(
+              `${base}/wallet/solana/balance?address=${encodeURIComponent(solAddress)}&token=ALL`,
+              { headers }
+            );
+            if (balanceRes.ok) {
+              const balData = await balanceRes.json();
+              const balances = balData?.balances ?? balData?.data?.balances ?? {};
+              const usdc = balances.usdc ? parseFloat(balances.usdc.balance || '0') : 0;
+              const usdt = balances.usdt ? parseFloat(balances.usdt.balance || '0') : 0;
+              const usdStar = balances['usd*'] ? parseFloat(balances['usd*'].balance || '0') : 0;
+              solStableBalance = usdc + usdt + usdStar;
+            }
+          }
+        }
+
+        if (ethRes.status === 'fulfilled' && ethRes.value.ok) {
+          const ethData = await ethRes.value.json();
+          const ethWallet = ethData?.wallet ?? ethData?.data?.wallet;
+          const ethAddress = ethWallet?.wallet_address;
+          if (ethAddress) {
+            const [usdcRes, usdtRes] = await Promise.all([
+              fetch(`${base}/wallet/balance?walletAddress=${encodeURIComponent(ethAddress)}&token=USDC&chainId=1`, { headers }),
+              fetch(`${base}/wallet/balance?walletAddress=${encodeURIComponent(ethAddress)}&token=USDT&chainId=1`, { headers }),
+            ]);
+            const ethUsdc = usdcRes.ok ? parseFloat((await usdcRes.json())?.balance ?? '0') : 0;
+            const ethUsdt = usdtRes.ok ? parseFloat((await usdtRes.json())?.balance ?? '0') : 0;
+            evmStableBalance = ethUsdc + ethUsdt;
+          }
+        }
+
+        setStablesBalance(solStableBalance + evmStableBalance);
+      } catch {
+        setStablesBalance(0);
+      } finally {
+        setStablesLoading(false);
+        stablesLoadingRef.current = false;
+      }
+    };
+
+    const loadHighyield = async () => {
+      if (highyieldLoadingRef.current) return;
+      highyieldLoadingRef.current = true;
+      setHighyieldLoading(true);
+      try {
+        const ethRes = await fetch(`${base}/wallet/primary/ethereum`, { headers });
+        if (!ethRes.ok) {
+          setHighyieldBalance(0);
+          return;
+        }
+        const ethData = await ethRes.json();
+        const ethWallet = ethData?.wallet ?? ethData?.data?.wallet;
+        const ethAddress = ethWallet?.wallet_address;
+        if (!ethAddress) {
+          setHighyieldBalance(0);
+          return;
+        }
+        const lptRes = await fetch(
+          `${base}/wallet/balance?walletAddress=${encodeURIComponent(ethAddress)}&token=LPT&chainId=42161`,
+          { headers }
+        );
         if (lptRes.ok) {
           const lptData = await lptRes.json();
           const bal = lptData?.balance ?? lptData?.data?.balance ?? '0';
-          setBalanceLpt(parseFloat(String(bal)) || 0);
+          const num = parseFloat(String(bal)) || 0;
+          setHighyieldBalance(num);
+          setBalanceLpt(num);
         } else {
+          setHighyieldBalance(0);
           setBalanceLpt(0);
         }
+      } catch {
+        setHighyieldBalance(0);
+        setBalanceLpt(0);
+      } finally {
+        setHighyieldLoading(false);
+        highyieldLoadingRef.current = false;
+      }
+    };
+
+    const loadUsdc = async () => {
+      setUsdcLoading(true);
+      try {
+        const usdcRes = await fetch(
+          `${base}/wallet/balance?walletAddress=${encodeURIComponent(state.user!.wallet_address)}&token=USDC&chainId=1`,
+          { headers }
+        );
         if (usdcRes.ok) {
-          const usdcData = await usdcRes.json();
-          const bal = usdcData?.balance ?? usdcData?.data?.balance ?? '0';
+          const data = await usdcRes.json();
+          const bal = data?.balance ?? data?.data?.balance ?? '0';
           setUsdcBalance(parseFloat(String(bal)) || 0);
         } else {
           setUsdcBalance(0);
         }
       } catch {
-        setBalanceLpt(0);
         setUsdcBalance(0);
       } finally {
-        setLptLoading(false);
         setUsdcLoading(false);
       }
-    } catch {
-      setStablesBalance(0);
-      setHighyieldBalance(0);
-      setBalanceLpt(0);
-      setUsdcBalance(0);
-    } finally {
-      setStablesLoading(false);
-      setHighyieldLoading(false);
-    }
+    };
+
+    await Promise.all([loadStables(), loadHighyield(), loadUsdc()]);
   }, [state.user?.wallet_address]);
 
   useEffect(() => {

@@ -12,6 +12,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
 import { useWallet } from '../contexts/WalletContext';
+import { useDelegation } from '../contexts/DelegationContext';
 import { useCampaign } from '../contexts/CampaignContext';
 import { usePrices, getCurrencySymbol } from '../hooks/usePrices';
 import { Ionicons } from '@expo/vector-icons';
@@ -42,11 +43,27 @@ export const HomeScreen: React.FC = () => {
     highyieldLoading,
     isLoading: walletLoading,
   } = useWallet();
+  const { delegatorStakeProfile, isLoading: delegationLoading } = useDelegation();
   const { campaignStatus } = useCampaign();
   const { prices } = usePrices();
 
   const [showBalance, setShowBalance] = useState(true);
   const [displayCurrency, setDisplayCurrency] = useState<'USD' | 'NGN'>('NGN');
+
+  useEffect(() => {
+    AsyncStorage.getItem('wallet_show_balance').then((saved) => {
+      if (saved != null) {
+        try {
+          setShowBalance(JSON.parse(saved));
+        } catch {
+          // ignore
+        }
+      }
+    });
+  }, []);
+  useEffect(() => {
+    AsyncStorage.setItem('wallet_show_balance', JSON.stringify(showBalance));
+  }, [showBalance]);
   const [showAddCashModal, setShowAddCashModal] = useState(false);
   const [showPortfolioModal, setShowPortfolioModal] = useState(false);
   const [selectedAddAmount, setSelectedAddAmount] = useState<number | null>(null);
@@ -91,11 +108,15 @@ export const HomeScreen: React.FC = () => {
 
   const totalUsdBalance = useMemo(() => {
     const lptPriceInUsd = prices.lpt || 0;
-    const stakedLpt = highyieldBalance ?? 0;
-    const lptUsdValue = stakedLpt * lptPriceInUsd;
+    const unstakedLpt = highyieldBalance ?? 0;
+    const stakedLpt = delegatorStakeProfile
+      ? parseFloat(delegatorStakeProfile.currentStake || '0')
+      : 0;
+    const totalLpt = unstakedLpt + stakedLpt;
+    const lptUsdValue = totalLpt * lptPriceInUsd;
     const stablesUsdValue = stablesBalance ?? 0;
     return lptUsdValue + stablesUsdValue;
-  }, [highyieldBalance, stablesBalance, prices.lpt]);
+  }, [highyieldBalance, stablesBalance, prices.lpt, delegatorStakeProfile]);
 
   const displayBalance = useMemo(() => {
     return displayCurrency === 'NGN'
@@ -106,7 +127,7 @@ export const HomeScreen: React.FC = () => {
   const displayCurrencySymbol = displayCurrency === 'NGN' ? '₦' : '$';
 
   const isBalanceLoading =
-    walletLoading || stablesLoading || highyieldLoading;
+    walletLoading || delegationLoading || stablesLoading || highyieldLoading;
 
   const campaignStatusLabel = useMemo(() => {
     const status = campaignStatus as { current_tier?: number; enrollment?: object } | null;
@@ -119,67 +140,65 @@ export const HomeScreen: React.FC = () => {
 
   const formattedBalance = showBalance
     ? displayBalance.toLocaleString(undefined, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
     : '••••';
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={styles.avatar}
-            onPress={() => navigation.navigate('Profile')}
-          >
-            {state.user?.img ? (
-              <Image
-                source={{ uri: state.user.img }}
-                style={styles.avatarImage}
-              />
-            ) : (
-              <Text style={styles.avatarText}>
-                {state.user?.full_name?.charAt(0) ||
-                  state.user?.email?.charAt(0) ||
-                  'U'}
-              </Text>
-            )}
-          </TouchableOpacity>
-          <View>
-            <Text style={styles.welcomeText}>Welcome 👋</Text>
-            <Text style={styles.userName}>
-              {state.user?.full_name?.split(' ')[0] || 'User'}!
-            </Text>
-          </View>
-        </View>
-        <TouchableOpacity
-          style={styles.notificationButton}
-          onPress={() => navigation.navigate('Notifications')}
-        >
-          <View>
-            <Ionicons name="notifications-outline" size={20} color="#86B3F7" />
-            {unreadCount > 0 && (
-              <View style={styles.notificationBadge}>
-                <Text style={styles.notificationBadgeText}>
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </Text>
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
-      </View>
-
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 16 }]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Header - scrolls with content */}
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <TouchableOpacity
+              style={styles.avatar}
+              onPress={() => navigation.navigate('Profile')}
+            >
+              {state.user?.img ? (
+                <Image
+                  source={{ uri: state.user.img }}
+                  style={styles.avatarImage}
+                />
+              ) : (
+                <Text style={styles.avatarText}>
+                  {state.user?.full_name?.charAt(0) ||
+                    state.user?.email?.charAt(0) ||
+                    'U'}
+                </Text>
+              )}
+            </TouchableOpacity>
+            <View>
+              <Text style={styles.welcomeText}>Welcome 👋</Text>
+              <Text style={styles.userName}>
+                {state.user?.full_name?.split(' ')[0] || 'User'}!
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            style={styles.notificationButton}
+            onPress={() => navigation.navigate('Notifications')}
+          >
+            <View>
+              <Ionicons name="notifications-outline" size={20} color="#86B3F7" />
+              {unreadCount > 0 && (
+                <View style={styles.notificationBadge}>
+                  <Text style={styles.notificationBadgeText}>
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
+        </View>
+
         {/* Total Balance Card */}
         <View style={styles.balanceCard}>
-          <LisarLines position="top-right" width={185} height={185} />
-          <View style={styles.decorBlur1} />
-          <View style={styles.decorBlur2} />
+          <LisarLines position="top-right" width={185} height={140} />
           <View style={styles.balanceContent}>
             <View style={styles.balanceHeader}>
               <Text style={styles.balanceLabel}>Total Balance</Text>
@@ -205,7 +224,7 @@ export const HomeScreen: React.FC = () => {
                 }
               >
                 <Text style={styles.balanceAmount}>
-                  {displayCurrencySymbol}{formattedBalance}
+                  {showBalance ? `${displayCurrencySymbol}${formattedBalance}` : '••••'}
                 </Text>
               </TouchableOpacity>
             )}
@@ -224,7 +243,7 @@ export const HomeScreen: React.FC = () => {
           <View style={styles.dividerLine} />
         </View>
 
-        {/* System Notifications - stacked, dismiss to review next until all gone */}
+        {/* System Notifications */}
         {activeSystemNotifications.length > 0 ? (
           <View style={styles.notificationStack}>
             {activeSystemNotifications.length > 2 && (
@@ -419,7 +438,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 0,
     paddingBottom: 20,
   },
   headerLeft: {
@@ -464,8 +483,8 @@ const styles = StyleSheet.create({
   },
   notificationBadge: {
     position: 'absolute',
-    top: -4,
-    right: -4,
+    top: -12,
+    right: -12,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
@@ -543,15 +562,16 @@ const styles = StyleSheet.create({
   viewPortfolioButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
     backgroundColor: 'rgba(255,255,255,0.1)',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 20,
+    marginTop: 4
   },
   viewPortfolioText: {
     color: 'rgba(255,255,255,0.7)',
-    fontSize: 12,
+    fontSize: 10,
+
   },
   divider: {
     alignItems: 'center',
@@ -684,7 +704,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: '30%',
     paddingVertical: 10,
-    height: 40,
+    height: 42,
     paddingHorizontal: 10,
     borderRadius: 12,
     backgroundColor: '#0f0f0f',
@@ -700,7 +720,7 @@ const styles = StyleSheet.create({
   },
   earnSection: {
     marginBottom: 24,
-    
+
   },
   savingsCard: {
     backgroundColor: '#6da7fd',
@@ -756,7 +776,6 @@ const styles = StyleSheet.create({
   },
   growthCardButton: {
     alignSelf: 'flex-start',
-    marginTop: 16,
     paddingHorizontal: 24,
     paddingVertical: 10,
     backgroundColor: '#a3d039',

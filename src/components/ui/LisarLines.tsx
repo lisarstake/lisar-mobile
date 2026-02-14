@@ -35,11 +35,11 @@ export const LisarLines: React.FC<LisarLinesProps> = ({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    opacity: 1,
+    opacity: 100,
   },
   topRight: {
     top: 0,
-    right: 0,
+    right: -24,
   },
   bottomLeft: {
     bottom: 0,

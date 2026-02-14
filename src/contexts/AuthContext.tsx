@@ -9,9 +9,8 @@ import React, {
   useEffect,
   ReactNode,
 } from 'react';
-import type { User, Wallet, Session } from '../services/auth/types';
+import type { User, Wallet, Session, UpdateProfileRequest, AuthApiResponse } from '../services/auth/types';
 import { authService } from '../services/auth/authService';
-import type { AuthApiResponse } from '../services/auth/types';
 
 interface AuthState {
   user: User | null;
@@ -50,6 +49,7 @@ interface AuthContextType {
   forgotPassword: (email: string) => Promise<AuthApiResponse<unknown>>;
   clearError: () => void;
   refreshUser: () => Promise<void>;
+  updateProfile: (data: UpdateProfileRequest) => Promise<AuthApiResponse<User>>;
 }
 
 const initialState: AuthState = {
@@ -328,6 +328,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  const updateProfile = async (
+    data: UpdateProfileRequest
+  ): Promise<AuthApiResponse<User>> => {
+    const response = await authService.updateProfile(data);
+    if (response.success && response.data) {
+      dispatch({ type: 'AUTH_UPDATE_USER', payload: response.data });
+    }
+    return response;
+  };
+
   const value: AuthContextType = {
     state,
     createWallet,
@@ -337,6 +347,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     forgotPassword,
     clearError,
     refreshUser,
+    updateProfile,
   };
 
   return (

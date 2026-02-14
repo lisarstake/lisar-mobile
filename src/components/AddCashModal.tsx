@@ -1,14 +1,8 @@
-import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  Pressable,
-} from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Pressable } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { COLORS } from '../theme/colors';
+import { useOverlay } from '../contexts/OverlayContext';
 import Highyield3Svg from '../../assets/highyield-3.svg';
 import Highyield1Svg from '../../assets/highyield-1.svg';
 
@@ -27,32 +21,21 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
   currencySymbol,
   onSelectDestination,
 }) => {
-  const handleSelect = (dest: 'savings' | 'growth') => {
-    onSelectDestination(dest);
-    onClose();
-  };
+  const { showDrawer, hideDrawer } = useOverlay();
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable style={styles.content} onPress={(e: { stopPropagation: () => void }) => e.stopPropagation()}>
+  useEffect(() => {
+    if (visible) {
+      showDrawer(
+        <Pressable onPress={(e: { stopPropagation: () => void }) => e.stopPropagation()}>
           <View style={styles.handle} />
           <Text style={styles.title}>Where?</Text>
-          {selectedAmount != null && selectedAmount > 0 && (
-            <Text style={styles.amountText}>
-              {currencySymbol}
-              {(selectedAmount / 1000).toFixed(0)}K
-            </Text>
-          )}
           <View style={styles.options}>
             <TouchableOpacity
-              style={styles.option}
-              onPress={() => handleSelect('savings')}
+              style={styles.optionA}
+              onPress={() => {
+                onSelectDestination('savings');
+                hideDrawer();
+              }}
               activeOpacity={0.8}
             >
               <Highyield3Svg width={48} height={48} />
@@ -60,8 +43,11 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
               <ChevronRight size={18} color="#6b7280" />
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.option}
-              onPress={() => handleSelect('growth')}
+              style={styles.optionB}
+              onPress={() => {
+                onSelectDestination('growth');
+                hideDrawer();
+              }}
               activeOpacity={0.8}
             >
               <Highyield1Svg width={32} height={32} />
@@ -69,32 +55,24 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
               <ChevronRight size={18} color="#6b7280" />
             </TouchableOpacity>
           </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
-  );
+        </Pressable>,
+        { onClose }
+      );
+      return () => hideDrawer();
+    }
+  }, [visible, onClose, onSelectDestination, selectedAmount, currencySymbol, showDrawer, hideDrawer]);
+
+  return null;
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
-  content: {
-    backgroundColor: '#1a1a1a',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    paddingBottom: 40,
-  },
   handle: {
     width: 40,
     height: 4,
     backgroundColor: '#4b5563',
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 20,
+    marginBottom: 14,
   },
   title: {
     color: 'rgba(255,255,255,0.8)',
@@ -108,9 +86,19 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   options: {
-    gap: 12,
+    gap: 4,
   },
-  option: {
+  optionA: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 6,
+    paddingRight: 12,
+    backgroundColor: '#121212',
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  optionB: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

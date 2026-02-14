@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { CircleQuestionMark } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCampaign } from '../contexts/CampaignContext';
 import { COLORS } from '../theme/colors';
@@ -77,10 +78,10 @@ export const EarnScreen: React.FC = () => {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
@@ -95,7 +96,7 @@ export const EarnScreen: React.FC = () => {
             style={styles.helpButton}
             onPress={() => setShowHelpDrawer(true)}
           >
-            <Ionicons name="help-circle-outline" size={20} color="#86B3F7" />
+            <CircleQuestionMark size={16} color="#86B3F7" />
           </TouchableOpacity>
         </View>
 

@@ -12,6 +12,7 @@ import { delegationService } from '../services/delegation/delegationService';
 export interface DelegationData {
   bondedAmount: string;
   delegate: { id: string; ensName?: string };
+  startRound?: string;
   unbondingLocks?: Array<{ unbondingLockId: number; withdrawRound?: string; amount?: string }>;
 }
 
@@ -25,6 +26,7 @@ export interface DelegatorTransaction {
 export interface DelegatorTransactionsData {
   pendingStakeTransactions?: DelegatorTransaction[];
   completedStakeTransactions?: DelegatorTransaction[];
+  currentRound?: string;
 }
 
 export interface DelegatorStakeProfile {

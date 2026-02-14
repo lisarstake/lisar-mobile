@@ -6,6 +6,7 @@ export { EarnScreen } from './EarnScreen';
 export { CampaignScreen } from './CampaignScreen';
 export { NotificationsScreen } from './NotificationsScreen';
 export { WalletDetailScreen } from './WalletDetailScreen';
+export { TransactionDetailScreen } from './TransactionDetailScreen';
 export { DepositScreen } from './DepositScreen';
 export { DepositWebViewScreen } from './DepositWebViewScreen';
 export { OnchainDepositScreen } from './OnchainDepositScreen';

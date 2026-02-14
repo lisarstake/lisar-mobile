@@ -52,4 +52,28 @@ export const transactionService = {
       return { success: false, message: 'Failed to fetch transactions' };
     }
   },
+
+  async getTransactionById(transactionId: string): Promise<{
+    success: boolean;
+    data?: TransactionData;
+    message?: string;
+  }> {
+    const token = await getToken();
+    if (!token) return { success: false, message: 'Authentication required' };
+    try {
+      const res = await fetch(
+        `${env.API_BASE_URL}/transactions/${transactionId}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const json = await res.json();
+      const data = json?.data ?? json;
+      return {
+        success: res.ok,
+        data: data?.id ? data : undefined,
+        message: json?.message,
+      };
+    } catch {
+      return { success: false, message: 'Failed to fetch transaction' };
+    }
+  },
 };

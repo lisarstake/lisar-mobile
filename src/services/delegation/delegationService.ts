@@ -145,7 +145,7 @@ export const delegationService = {
 
   async getDelegations(delegatorAddress: string): Promise<{
     success: boolean;
-    data?: { bondedAmount: string; delegate: { id: string }; unbondingLocks?: Array<{ unbondingLockId: number; withdrawRound?: string; amount?: string }> };
+    data?: { bondedAmount: string; delegate: { id: string }; startRound?: string; unbondingLocks?: Array<{ unbondingLockId: number; withdrawRound?: string; amount?: string }> };
   }> {
     const token = await AsyncStorage.getItem('auth_token');
     if (!token) return { success: false };
@@ -166,8 +166,9 @@ export const delegationService = {
   async getDelegatorTransactions(delegatorAddress: string): Promise<{
     success: boolean;
     data?: {
-      pendingStakeTransactions?: Array<{ unbondingLockId?: number; amount?: string; roundsRemaining?: number }>;
-      completedStakeTransactions?: Array<{ unbondingLockId?: number; amount?: string }>;
+      pendingStakeTransactions?: Array<{ delegate?: { id: string }; unbondingLockId?: number; amount?: string; roundsRemaining?: number }>;
+      completedStakeTransactions?: Array<{ delegate?: { id: string }; unbondingLockId?: number; amount?: string }>;
+      currentRound?: string;
     };
   }> {
     const token = await AsyncStorage.getItem('auth_token');
@@ -231,6 +232,87 @@ export const delegationService = {
       const data = json?.data ?? json;
       const arr = Array.isArray(data) ? data : [];
       return { success: true, data: arr };
+    } catch {
+      return { success: false };
+    }
+  },
+
+  async rebond(request: {
+    delegatorAddress: string;
+    unbondingLockId: number;
+    newPosPrev: string;
+    newPosNext: string;
+    walletId: string;
+  }): Promise<{ success: boolean; txHash?: string; message?: string; error?: string }> {
+    const token = await AsyncStorage.getItem('auth_token');
+    if (!token) return { success: false, error: 'Authentication required' };
+    try {
+      const res = await fetch(`${env.API_BASE_URL}/delegation/rebond`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(request),
+      });
+      const json = await res.json();
+      return {
+        success: res.ok,
+        txHash: json?.txHash ?? json?.data?.txHash,
+        message: json?.message,
+        error: json?.error ?? json?.message,
+      };
+    } catch (e) {
+      return { success: false, error: 'Failed to rebond' };
+    }
+  },
+
+  async moveStake(request: {
+    walletId: string;
+    walletAddress: string;
+    oldDelegate: string;
+    newDelegate: string;
+    amount: string;
+  }): Promise<{ success: boolean; txHash?: string; message?: string; error?: string }> {
+    const token = await AsyncStorage.getItem('auth_token');
+    if (!token) return { success: false, error: 'Authentication required' };
+    try {
+      const res = await fetch(`${env.API_BASE_URL}/delegation/move-stake`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(request),
+      });
+      const json = await res.json();
+      return {
+        success: res.ok,
+        txHash: json?.txHash ?? json?.data?.txHash,
+        message: json?.message,
+        error: json?.error ?? json?.message,
+      };
+    } catch (e) {
+      return { success: false, error: 'Failed to move stake' };
+    }
+  },
+
+  async getDelegatorRewards(address: string): Promise<{
+    success: boolean;
+    data?: Array<{ round: string; rewardTokens: string; delegate?: string }>;
+  }> {
+    const token = await AsyncStorage.getItem('auth_token');
+    if (!token) return { success: false };
+    try {
+      const res = await fetch(
+        `${env.API_BASE_URL}/delegation/${address}/rewards`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) return { success: false };
+      const json = await res.json();
+      const data = json?.data ?? json;
+      const rewards = Array.isArray(data) ? data : data?.rewards ?? [];
+      return { success: true, data: rewards };
     } catch {
       return { success: false };
     }

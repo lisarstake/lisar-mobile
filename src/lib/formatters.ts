@@ -5,7 +5,7 @@ export const formatNumber = (
   const num = typeof value === 'string' ? parseFloat(value) : value;
   if (!Number.isFinite(num)) return '0.00';
   return num.toLocaleString(undefined, {
-    minimumFractionDigits: decimals,
+    minimumFractionDigits: 0,
     maximumFractionDigits: decimals,
   });
 };

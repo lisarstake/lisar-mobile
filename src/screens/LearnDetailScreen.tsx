@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
+import { ChevronLeft, CircleQuestionMark } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -52,28 +53,26 @@ export const LearnDetailScreen: React.FC = () => {
   const scriptContent = content.fullContent || content.brief;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="chevron-back" size={24} color={COLORS.accent} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.helpButton}
-          onPress={() => setShowHelpDrawer(true)}
-        >
-          <Ionicons name="help-circle-outline" size={20} color="#86B3F7" />
-        </TouchableOpacity>
-      </View>
-
+    <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.headerButton}
+            onPress={() => navigation.goBack()}
+          >
+            <ChevronLeft size={24} color={COLORS.accent} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.helpButton}
+            onPress={() => setShowHelpDrawer(true)}
+          >
+            <CircleQuestionMark size={16} color="#86B3F7" />
+          </TouchableOpacity>
+        </View>
         {/* Video Player */}
         <View style={[styles.videoContainer, { height: videoHeight }]}>
           {embedUrl ? (
@@ -160,10 +159,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 0,
     paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2a2a2a',
   },
   headerButton: {
     padding: 8,

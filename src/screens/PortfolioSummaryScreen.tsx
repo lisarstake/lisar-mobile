@@ -6,7 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronLeft, CircleQuestionMark, CheckCircle, Clock } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -73,29 +73,27 @@ export const PortfolioSummaryScreen: React.FC = () => {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
-          <Ionicons
-            name="chevron-back"
-            size={24}
-            color={isSavings ? '#86B3F7' : COLORS.accent}
-          />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Summary</Text>
-        <TouchableOpacity
-          onPress={() => setShowHelpDrawer(true)}
-          style={styles.helpBtn}
-        >
-          <Ionicons name="help-circle-outline" size={20} color="#86B3F7" />
-        </TouchableOpacity>
-      </View>
-
+    <View style={styles.container}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
+            <ChevronLeft
+              size={24}
+              color={isSavings ? '#86B3F7' : COLORS.accent}
+            />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Summary</Text>
+          <TouchableOpacity
+            onPress={() => setShowHelpDrawer(true)}
+            style={styles.helpBtn}
+          >
+            <CircleQuestionMark size={16} color="#86B3F7" />
+          </TouchableOpacity>
+        </View>
         {isSavings ? (
           <>
             <View style={[styles.activeCard, styles.activeCardSavings]}>
@@ -106,14 +104,18 @@ export const PortfolioSummaryScreen: React.FC = () => {
               </Text>
             </View>
 
-            {idleBalance > 0 && (
-              <View style={styles.idleCard}>
-                <Text style={styles.idleLabel}>Idle balance</Text>
-                <Text style={styles.idleAmount}>
-                  {formatStables(idleBalance)} USD
-                </Text>
-              </View>
-            )}
+            {/* Idle Balance - Stables (always shown, match web IdleBalanceCard) */}
+            <View style={[styles.idleCard, styles.idleCardSavings]}>
+              <Text style={styles.idleLabel}>Idle balance</Text>
+              <Text style={styles.idleDesc}>
+                {idleBalance > 0
+                  ? 'This balance isn\'t earning yet. Vest it to start earning.'
+                  : 'All your balance is currently earning 🎉'}
+              </Text>
+              <Text style={[styles.idleAmount, styles.idleAmountSavings]}>
+                {formatStables(idleBalance)} <Text style={styles.idleUnit}>USD</Text>
+              </Text>
+            </View>
 
             <View style={styles.statsCard}>
               <Text style={styles.statsLabel}>Interest earned</Text>
@@ -146,14 +148,18 @@ export const PortfolioSummaryScreen: React.FC = () => {
               </Text>
             </View>
 
-            {idleBalance > 0 && (
-              <View style={styles.idleCard}>
-                <Text style={styles.idleLabel}>Idle balance</Text>
-                <Text style={styles.idleAmount}>
-                  {formatEarnings(idleBalance)} LPT
-                </Text>
-              </View>
-            )}
+            {/* Idle Balance - Growth (always shown, match web IdleBalanceCard) */}
+            <View style={[styles.idleCard, styles.idleCardGrowth]}>
+              <Text style={styles.idleLabel}>Idle balance</Text>
+              <Text style={styles.idleDesc}>
+                {idleBalance > 0
+                  ? 'This balance isn\'t earning yet. Vest it to start earning.'
+                  : 'All your balance is currently earning 🎉'}
+              </Text>
+              <Text style={[styles.idleAmount, styles.idleAmountGrowth]}>
+                {formatEarnings(idleBalance)} <Text style={styles.idleUnit}>LPT</Text>
+              </Text>
+            </View>
 
             <View style={styles.statsCard}>
               <Text style={styles.statsLabel}>Interest earned</Text>
@@ -166,7 +172,7 @@ export const PortfolioSummaryScreen: React.FC = () => {
               <View style={styles.withdrawCard}>
                 <View style={styles.withdrawHeader}>
                   <View style={styles.withdrawIconWrap}>
-                    <Ionicons name="checkmark-circle" size={20} color={COLORS.accent} />
+                    <CheckCircle size={20} color={COLORS.accent} />
                   </View>
                   <View>
                     <Text style={styles.withdrawTitle}>Ready to withdraw</Text>
@@ -189,7 +195,7 @@ export const PortfolioSummaryScreen: React.FC = () => {
               <View style={styles.pendingCard}>
                 <View style={styles.withdrawHeader}>
                   <View style={[styles.withdrawIconWrap, { backgroundColor: 'rgba(245,158,11,0.15)' }]}>
-                    <Ionicons name="time" size={20} color="#f59e0b" />
+                    <Clock size={20} color="#f59e0b" />
                   </View>
                   <View>
                     <Text style={styles.withdrawTitle}>Unbonding in progress</Text>
@@ -250,7 +256,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 0,
     paddingVertical: 16,
   },
   headerBtn: { padding: 8, minWidth: 40 },
@@ -264,7 +270,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: { flex: 1 },
-  scrollContent: { padding: 24, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
   activeCard: {
     borderRadius: 16,
     padding: 20,
@@ -285,15 +291,25 @@ const styles = StyleSheet.create({
   activeAmount: { color: '#fff', fontSize: 20, fontWeight: '700' },
   activeUnit: { fontSize: 18, fontWeight: '600' },
   idleCard: {
-    backgroundColor: '#0f0f0f',
     borderRadius: 16,
-    padding: 20,
+    padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#2a2a2a',
   },
-  idleLabel: { color: '#9ca3af', fontSize: 14, marginBottom: 4 },
-  idleAmount: { color: COLORS.text, fontSize: 16, fontWeight: '600' },
+  idleCardSavings: {
+    backgroundColor: 'rgba(15,15,15,0.8)',
+    borderColor: 'rgba(134, 179, 247, 0.2)',
+  },
+  idleCardGrowth: {
+    backgroundColor: 'rgba(15,15,15,0.8)',
+    borderColor: 'rgba(199, 239, 107, 0.2)',
+  },
+  idleLabel: { color: '#9ca3af', fontSize: 14, fontWeight: '500', marginBottom: 2 },
+  idleDesc: { color: '#6b7280', fontSize: 12, marginBottom: 8, lineHeight: 18 },
+  idleAmount: { fontSize: 18, fontWeight: '600' },
+  idleAmountSavings: { color: '#86B3F7' },
+  idleAmountGrowth: { color: COLORS.accent },
+  idleUnit: { fontSize: 14, fontWeight: '400', color: 'rgba(255,255,255,0.7)' },
   statsCard: {
     backgroundColor: '#0f0f0f',
     borderRadius: 16,

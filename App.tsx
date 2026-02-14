@@ -1,6 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AlertProvider } from './src/contexts/AlertContext';
 import { AuthProvider } from './src/contexts/AuthContext';
+import { PricesProvider } from './src/contexts/PricesContext';
 import { WalletProvider } from './src/contexts/WalletContext';
 import { DelegationProvider } from './src/contexts/DelegationContext';
 import { OrchestratorProvider } from './src/contexts/OrchestratorContext';
@@ -13,8 +15,10 @@ import { AppNavigator } from './src/navigation/AppNavigator';
 
 export default function App() {
   return (
+    <SafeAreaProvider>
     <AlertProvider>
       <AuthProvider>
+      <PricesProvider>
       <WalletProvider>
         <DelegationProvider>
           <OrchestratorProvider>
@@ -33,7 +37,9 @@ export default function App() {
           </OrchestratorProvider>
         </DelegationProvider>
       </WalletProvider>
+      </PricesProvider>
     </AuthProvider>
     </AlertProvider>
+    </SafeAreaProvider>
   );
 }
