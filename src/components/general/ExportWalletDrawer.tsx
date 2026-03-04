@@ -1,22 +1,23 @@
 /**
- * Export Wallet Drawer - export private key flow: intro → password → OTP → result
+ * Export Wallet Drawer - bottom sheet
  */
 import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Pressable,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Check, Eye, EyeOff } from 'lucide-react-native';
 import { useAuth } from '../../contexts/AuthContext';
+import { useOverlay } from '../../contexts/OverlayContext';
 import { authService } from '../../services/auth/authService';
 import { walletService } from '../../services/wallet/walletService';
 import { totpService } from '../../services/totp/totpService';
@@ -34,6 +35,7 @@ export const ExportWalletDrawer: React.FC<ExportWalletDrawerProps> = ({
   onClose,
 }) => {
   const { state } = useAuth();
+  const { showDrawer, hideDrawer } = useOverlay();
   const [exportStep, setExportStep] = useState<ExportStep>('intro');
   const [isVerifying, setIsVerifying] = useState(false);
   const [isVerifyingOTP, setIsVerifyingOTP] = useState(false);
@@ -62,6 +64,7 @@ export const ExportWalletDrawer: React.FC<ExportWalletDrawerProps> = ({
     setPrivateKey('');
     setExportError('');
     onClose();
+    hideDrawer();
   };
 
   const handlePasswordConfirm = async () => {
@@ -156,26 +159,23 @@ export const ExportWalletDrawer: React.FC<ExportWalletDrawerProps> = ({
           ? 'Authenticator Verification'
           : 'Your private key';
 
-  return (
-    <Modal visible={isOpen} transparent animationType="slide">
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={handleClose}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboard}
-        >
-          <View style={styles.content} onStartShouldSetResponder={() => true}>
-            <View style={styles.handle} />
-            <Text style={styles.title}>{title}</Text>
+  useEffect(() => {
+    if (isOpen) {
+      showDrawer(
+        <Pressable onPress={(e) => e.stopPropagation()}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={styles.keyboard}
+          >
+            <View style={styles.content}>
+              <View style={styles.handle} />
+              <Text style={styles.title}>{title}</Text>
 
-            <ScrollView
-              style={styles.scroll}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
+              <ScrollView
+                style={styles.scroll}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
               {exportStep === 'intro' && (
                 <Text style={styles.bodyText}>
                   You are always in control of your funds. Please be careful with
@@ -338,17 +338,32 @@ export const ExportWalletDrawer: React.FC<ExportWalletDrawerProps> = ({
             </View>
           </View>
         </KeyboardAvoidingView>
-      </TouchableOpacity>
-    </Modal>
-  );
+      </Pressable>,
+        { onClose: handleClose }
+      );
+      return () => hideDrawer();
+    }
+  }, [
+    isOpen,
+    exportStep,
+    exportPassword,
+    otpCode,
+    exportError,
+    privateKey,
+    showPassword,
+    copied,
+    isVerifying,
+    isVerifyingOTP,
+    isExporting,
+    title,
+    showDrawer,
+    hideDrawer,
+  ]);
+
+  return null;
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
   keyboard: { width: '100%' },
   content: {
     backgroundColor: '#1a1a1a',

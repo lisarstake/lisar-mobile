@@ -1,8 +1,6 @@
 /**
- * Withdraw Screen - Matches web WithdrawPage.
- * Get Address first (opens offramp), then paste address + amount and Withdraw.
- * Stables: provider (maple/perena) required; Maple = Ethereum USDC, Perena = Solana USDC.
- * High yield: LPT send from user wallet.
+ * Withdraw Screen 
+ * Integrates RampDrawer for fiat (NGN) withdrawals.
  */
 import React, { useState, useEffect } from 'react';
 import {
@@ -13,10 +11,17 @@ import {
   TouchableOpacity,
   TextInput,
   Linking,
-  Image,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { ChevronLeft, CircleQuestionMark, LoaderCircle, Wallet2 } from 'lucide-react-native';
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleQuestionMark,
+  LoaderCircle,
+  Wallet2,
+  CreditCard,
+  ScanQrCode,
+} from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -25,15 +30,15 @@ import { useAuth } from '../contexts/AuthContext';
 import { useWallet } from '../contexts/WalletContext';
 import { useTransactions } from '../contexts/TransactionContext';
 import { usePrices } from '../hooks/usePrices';
-import { useStablesApy } from '../hooks/useStablesApy';
 import { walletService } from '../services/wallet/walletService';
 import { formatNumber, parseFormattedNumber } from '../lib/formatters';
 import { getCurrencySymbol } from '../hooks/usePrices';
 import { COLORS } from '../theme/colors';
-import { env } from '../config/env';
 import { HelpDrawer } from '../components/ui/HelpDrawer';
 import { ErrorDrawer } from '../components/ui/ErrorDrawer';
 import { SuccessDrawer } from '../components/ui/SuccessDrawer';
+import { RampDrawer } from '../components/general/RampDrawer';
+import { AccountNotLinkedDrawer } from '../components/ui/AccountNotLinkedDrawer';
 
 export const WithdrawScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -42,14 +47,12 @@ export const WithdrawScreen: React.FC = () => {
   const params = route.params ?? {};
   const walletType = params.walletType ?? 'savings';
   const selectedProvider = params.provider;
-  const tierTitle = params.tierTitle;
-  const initialAmount = params.lptAmount ?? '0';
+  const initialAmount = params.amount ?? '0';
 
   const { state } = useAuth();
   const { stablesBalance, balanceLpt, refetch } = useWallet();
   const { refetch: refetchTransactions } = useTransactions();
   const { prices } = usePrices();
-  const { maple: mapleApy, perena: perenaApy, isLoading: apyLoading } = useStablesApy();
 
   const isSavings = walletType === 'savings';
   const userCurrency = state.user?.fiat_type || 'NGN';
@@ -59,16 +62,19 @@ export const WithdrawScreen: React.FC = () => {
   const network = isSavings
     ? selectedProvider === 'maple'
       ? 'ethereum'
-      : 'spl'
+      : 'solana'
     : 'arbitrum';
   const tokenName = isSavings ? 'USDC' : 'LPT';
 
   const walletBalance = isSavings ? (stablesBalance ?? 0) : (balanceLpt ?? 0);
 
-  const [lptAmount, setLptAmount] = useState(initialAmount);
+  const [amount, setAmount] = useState(initialAmount);
   const [withdrawalAddress, setWithdrawalAddress] = useState('');
-  const [isWithdrawalLaunched, setIsWithdrawalLaunched] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
+  const [step, setStep] = useState<1 | 2>(1);
   const [showHelpDrawer, setShowHelpDrawer] = useState(false);
+  const [showFiatDrawer, setShowFiatDrawer] = useState(false);
+  const [showBankLinkedDrawer, setShowBankLinkedDrawer] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [showErrorDrawer, setShowErrorDrawer] = useState(false);
   const [showSuccessDrawer, setShowSuccessDrawer] = useState(false);
@@ -77,11 +83,11 @@ export const WithdrawScreen: React.FC = () => {
   const [fiatEquivalent, setFiatEquivalent] = useState(0);
 
   useEffect(() => {
-    if (params.lptAmount != null) setLptAmount(params.lptAmount);
-  }, [params.lptAmount]);
+    if (params.amount != null) setAmount(params.amount);
+  }, [params.amount]);
 
   useEffect(() => {
-    const num = parseFloat(parseFormattedNumber(lptAmount)) || 0;
+    const num = parseFloat(parseFormattedNumber(amount)) || 0;
     if (num > 0) {
       const usd = isSavings ? num : num * (prices.lpt || 0);
       const fiat = userCurrency.toUpperCase() === 'NGN' ? usd * (prices.ngn || 0) : usd;
@@ -89,20 +95,31 @@ export const WithdrawScreen: React.FC = () => {
     } else {
       setFiatEquivalent(0);
     }
-  }, [lptAmount, userCurrency, prices.lpt, prices.ngn, isSavings]);
+  }, [amount, userCurrency, prices.lpt, prices.ngn, isSavings]);
 
-  const numericAmount = parseFloat(parseFormattedNumber(lptAmount)) || 0;
+  const numericAmount = parseFloat(parseFormattedNumber(amount)) || 0;
   const hasInsufficientFunds = numericAmount > 0 && numericAmount > walletBalance;
 
-  const handleBack = () => navigation.goBack();
+  const handleBack = () => {
+    if (step === 2) {
+      setStep(1);
+    } else {
+      navigation.goBack();
+    }
+  };
+
   const handleAmountChange = (raw: string) => {
     const parsed = parseFormattedNumber(raw);
     let num = parsed.replace(/[^0-9.]/g, '');
     const parts = num.split('.');
     if (parts.length > 2) num = parts[0] + '.' + parts.slice(1).join('');
-    setLptAmount(num);
+    setAmount(num);
   };
-  const handleMaxClick = () => setLptAmount(String(walletBalance));
+
+  const handleAmountSelect = (amount: string) => {
+    setAmount(parseFormattedNumber(amount));
+  };
+
   const handlePasteAddress = async () => {
     try {
       const text = await Clipboard.getStringAsync();
@@ -111,35 +128,39 @@ export const WithdrawScreen: React.FC = () => {
       // ignore
     }
   };
-  const handlePasteAmount = async () => {
-    try {
-      const text = await Clipboard.getStringAsync();
-      if (text?.trim()) setLptAmount(text.trim());
-    } catch {
-      // ignore
-    }
-  };
 
-  const handleLaunchWithdrawal = () => {
-    const params = new URLSearchParams({
-      appId: '1674103',
-      coinCode,
-      network,
-      coinAmount: '0',
-      fiatType: '6',
-    });
-    const url = `https://onramp.money/main/sell/?${params.toString()}`;
-    Linking.openURL(url);
-    setIsWithdrawalLaunched(true);
-  };
-
+  /** Step 1 → proceed */
   const handleProceed = () => {
-    if (isSavings && !selectedProvider) {
-      setErrorMessage('Provider not selected. Please go back and select a tier.');
-      setShowErrorDrawer(true);
+
+    if (selectedPaymentMethod === 'fiat') {
+      if (userCurrency.toUpperCase() === 'NGN') {
+        const linked = state.user?.linked_account;
+        const hasLinkedAccount = !!(linked?.account_number && linked?.bank_code);
+        if (!hasLinkedAccount) {
+          setShowBankLinkedDrawer(true);
+          return;
+        }
+      }
+      setShowFiatDrawer(true);
       return;
     }
-    if (!withdrawalAddress.trim()) {
+
+
+    if (selectedPaymentMethod === "onchain") {
+      setStep(2);
+      return;
+    }
+
+  };
+
+  /** Fiat confirmed */
+  const handleFiatConfirm = () => {
+    setShowFiatDrawer(false);
+  };
+
+ 
+  const handleConfirmTransfer = () => {
+    if (!withdrawalAddress || withdrawalAddress.trim() === '') {
       setErrorMessage('Please enter a withdrawal address.');
       setShowErrorDrawer(true);
       return;
@@ -147,14 +168,15 @@ export const WithdrawScreen: React.FC = () => {
     handleWithdraw();
   };
 
+
   const handleWithdraw = async () => {
-    if (!lptAmount || numericAmount <= 0) {
-      setErrorMessage('Please enter a valid amount to Withdraw.');
+    if (!amount || numericAmount <= 0) {
+      setErrorMessage('Please enter a valid amount to withdraw.');
       setShowErrorDrawer(true);
       return;
     }
     if (!withdrawalAddress.trim()) {
-      setErrorMessage('Please enter a fiat receiving address.');
+      setErrorMessage('Please enter a receiving address.');
       setShowErrorDrawer(true);
       return;
     }
@@ -176,7 +198,7 @@ export const WithdrawScreen: React.FC = () => {
 
     setIsWithdrawing(true);
     try {
-      const amountStr = parseFormattedNumber(lptAmount).replace(/,/g, '');
+      const amountStr = parseFormattedNumber(amount).replace(/,/g, '');
 
       if (isSavings && selectedProvider) {
         if (selectedProvider === 'maple') {
@@ -229,7 +251,7 @@ export const WithdrawScreen: React.FC = () => {
           amount: amountStr,
         });
         if (!approveRes.success) {
-          setErrorMessage(approveRes.error ?? 'We couldn\'t complete the withdrawal. Please double-check the details and try again.');
+          setErrorMessage(approveRes.error ?? "We couldn't complete the withdrawal. Please double-check the details and try again.");
           setShowErrorDrawer(true);
           setIsWithdrawing(false);
           return;
@@ -241,7 +263,7 @@ export const WithdrawScreen: React.FC = () => {
           amount: amountStr,
         });
         if (!sendRes.success) {
-          setErrorMessage(sendRes.error ?? 'We couldn\'t complete the withdrawal. Please double-check the details and try again.');
+          setErrorMessage(sendRes.error ?? "We couldn't complete the withdrawal. Please double-check the details and try again.");
           setShowErrorDrawer(true);
           setIsWithdrawing(false);
           return;
@@ -250,14 +272,13 @@ export const WithdrawScreen: React.FC = () => {
 
       await Promise.all([refetch(), refetchTransactions()]);
       setWithdrawalAddress('');
-      setLptAmount('0');
-      setSuccessMessage(
-        'Withdrawal processed successfully. Return to the previous screen and click "I have sent" to complete the withdrawal.'
-      );
+      setAmount('0');
+      setStep(1);
+      setSuccessMessage('Withdrawal processed successfully. Return to the previous screen and check your wallet.');
       setShowSuccessDrawer(true);
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'An error occurred while processing your Withdraw. Please try again.'
+        error instanceof Error ? error.message : 'An error occurred while processing your withdrawal. Please try again.'
       );
       setShowErrorDrawer(true);
     } finally {
@@ -274,7 +295,7 @@ export const WithdrawScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Header*/}
+      {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <TouchableOpacity onPress={handleBack}>
           <ChevronLeft size={24} color={COLORS.accent} />
@@ -285,153 +306,203 @@ export const WithdrawScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Provider Indicator for Stables*/}
-        {isSavings && selectedProvider && tierTitle && (
-          <View style={styles.providerCard}>
-            <View style={styles.providerRow}>
-              {selectedProvider === 'maple' ? (
-                <Image
-                  source={{ uri: `${env.WEB_APP_URL}/maple.svg` }}
-                  style={styles.providerImg}
-                  resizeMode="contain"
+
+      {step === 1 && (
+        <>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Amount */}
+            <View style={styles.amountSection}>
+              <Text style={styles.amountLabel}>Withdraw amount</Text>
+              <View style={styles.inputWrap}>
+                <TextInput
+                  style={styles.input}
+                  value={amount ? formatNumber(amount) : ''}
+                  onChangeText={handleAmountChange}
+                  placeholder={tokenName}
+                  placeholderTextColor="#6b7280"
+                  keyboardType="decimal-pad"
                 />
-              ) : (
-                <Image
-                  source={{ uri: `${env.WEB_APP_URL}/perena2.png` }}
-                  style={styles.providerImg}
-                  resizeMode="contain"
-                />
-              )}
-              <View>
-                <Text style={styles.providerTitle}>{tierTitle}</Text>
-                <Text style={styles.providerApy}>
-                  {selectedProvider === 'maple'
-                    ? `USD Base - Up to ${apyLoading && mapleApy === null ? '...' : mapleApy != null ? (mapleApy * 100).toFixed(1) : '6.5'}% APY`
-                    : `USD Plus - Up to ${apyLoading && perenaApy === null ? '...' : perenaApy != null ? (perenaApy * 100).toFixed(1) : '14'}% APY`}
+              </View>
+              <Text style={styles.tokenHint}>
+                ≈ {currencySymbol}
+                {fiatEquivalent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Text>
+              {hasInsufficientFunds && (
+                <Text style={styles.insufficientText}>
+                  Insufficient funds (Max: {walletBalance.toLocaleString()} {tokenName})
                 </Text>
+              )}
+            </View>
+
+            {/* Percentage presets */}
+            <View style={styles.presetRow}>
+              {[10, 25, 50, 75].map((pct) => {
+                const calc = (walletBalance * (pct / 100)).toString();
+                const isActive =
+                  amount && Math.abs(parseFloat(amount) - parseFloat(calc)) < 0.0001;
+
+                return (
+                  <TouchableOpacity
+                    key={pct}
+                    style={[styles.presetBtn, isActive && styles.presetBtnActive]}
+                    onPress={() => handleAmountSelect(calc)}
+                  >
+                    <Text style={[styles.presetText, isActive && styles.presetTextActive]}>
+                      {pct}%
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Preferred method */}
+            <Text style={styles.methodLabel}>Preferred method</Text>
+            <TouchableOpacity
+              style={[styles.methodBtn, selectedPaymentMethod === 'fiat' && styles.methodBtnActive]}
+              onPress={() => setSelectedPaymentMethod('fiat')}
+            >
+              <CreditCard size={20} color={selectedPaymentMethod === 'fiat' ? COLORS.accent : '#86B3F7'} />
+              <Text style={[styles.methodText, selectedPaymentMethod === 'fiat' && styles.methodTextActive]}>
+                Withdraw {userCurrency}
+              </Text>
+              <ChevronRight size={20} color={selectedPaymentMethod === 'fiat' ? COLORS.accent : '#636363'} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.methodBtn, selectedPaymentMethod === 'onchain' && styles.methodBtnActive]}
+              onPress={() => setSelectedPaymentMethod('onchain')}
+            >
+              <ScanQrCode size={20} color={selectedPaymentMethod === 'onchain' ? COLORS.accent : '#86B3F7'} />
+              <Text style={[styles.methodText, selectedPaymentMethod === 'onchain' && styles.methodTextActive]}>
+                Transfer to wallet
+              </Text>
+              <ChevronRight size={20} color={selectedPaymentMethod === 'onchain' ? COLORS.accent : '#636363'} />
+            </TouchableOpacity>
+          </ScrollView>
+
+          {/* Proceed Step 1 */}
+          <View style={styles.footer}>
+            <TouchableOpacity
+              style={[
+                styles.primaryBtn,
+                (!selectedPaymentMethod || !amount || numericAmount <= 0 || hasInsufficientFunds) && styles.primaryBtnDisabled,
+              ]}
+              onPress={handleProceed}
+              disabled={!selectedPaymentMethod || !amount || numericAmount <= 0 || hasInsufficientFunds}
+            >
+              <Text style={[
+                styles.primaryBtnText,
+                (!selectedPaymentMethod || !amount || numericAmount <= 0 || hasInsufficientFunds) && styles.primaryBtnTextDisabled,
+              ]}>
+                Continue
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
+
+
+      {step === 2 && (
+        <>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Address */}
+            <View style={{ marginTop: 8 }}>
+              <Text style={styles.sectionLabel}>Address</Text>
+              <View style={styles.addressRow}>
+                <TextInput
+                  style={styles.addressInput}
+                  value={withdrawalAddress}
+                  onChangeText={setWithdrawalAddress}
+                  placeholder=""
+                  placeholderTextColor="#6b7280"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <TouchableOpacity onPress={handlePasteAddress} style={styles.pasteBtn}>
+                  <Text style={styles.pasteText}>Paste</Text>
+                </TouchableOpacity>
               </View>
             </View>
-          </View>
-        )}
 
-        {/* Withdrawal Address*/}
-        <Text style={styles.sectionLabel}>Withdrawal Address</Text>
-        <View style={styles.addressRow}>
-          <TextInput
-            style={[styles.input, !isWithdrawalLaunched && styles.inputDisabled]}
-            value={withdrawalAddress}
-            onChangeText={setWithdrawalAddress}
-            placeholder="0x738....3652"
-            placeholderTextColor="#6b7280"
-            editable={isWithdrawalLaunched}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <TouchableOpacity
-            onPress={handlePasteAddress}
-            disabled={!isWithdrawalLaunched}
-            style={[styles.pasteBtn, !isWithdrawalLaunched && styles.pasteBtnDisabled]}
-          >
-            <Text style={styles.pasteText}>Paste</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Amount(Paste only, no Max) */}
-        <Text style={styles.sectionLabel}>Amount</Text>
-        <View style={styles.amountRow}>
-          <TextInput
-            style={[styles.input, styles.inputAmount, !isWithdrawalLaunched && styles.inputDisabled]}
-            value={lptAmount ? formatNumber(lptAmount) : ''}
-            onChangeText={handleAmountChange}
-            placeholder={tokenName}
-            placeholderTextColor="#6b7280"
-            editable={isWithdrawalLaunched}
-            keyboardType="decimal-pad"
-          />
-          <TouchableOpacity
-            onPress={handlePasteAmount}
-            disabled={!isWithdrawalLaunched}
-            style={[styles.pasteBtn, !isWithdrawalLaunched && styles.pasteBtnDisabled]}
-          >
-            <Text style={styles.pasteText}>Paste</Text>
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.fiatHint}>
-          ≈ {currencySymbol}
-          {fiatEquivalent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-        </Text>
-
-        {/* Available balance*/}
-        <Text style={styles.sectionLabel}>Available balance</Text>
-        <View style={styles.balanceCard}>
-          <Wallet2 size={20} color="#86B3F7" />
-          <Text style={styles.balanceText}>
-            {walletBalance.toLocaleString()} {tokenName}
-          </Text>
-        </View>
-        {hasInsufficientFunds && (
-          <Text style={styles.insufficientText}>
-            Insufficient funds, ensure you have enough {tokenName} in your wallet
-          </Text>
-        )}
-
-        {/* Guide*/}
-        <View style={styles.guideBox}>
-          <Text style={styles.guideTitle}>To Withdraw:</Text>
-          <Text style={styles.guideStep}>1. Click "Get Address" to initiate withdrawal</Text>
-          <Text style={styles.guideStep}>2. Complete the details and copy the address provided</Text>
-          <Text style={styles.guideStep}>
-            3. Paste the address, exact amount and send to complete the withdrawal
-          </Text>
-        </View>
-      </ScrollView>
-
-      {/* Action Buttons */}
-      <View style={styles.footer}>
-        {!isWithdrawalLaunched ? (
-          <TouchableOpacity style={styles.primaryBtn} onPress={handleLaunchWithdrawal}>
-            <Text style={styles.primaryBtnText}>Get Address</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            style={[
-              styles.primaryBtn,
-              (!lptAmount || numericAmount <= 0 || !withdrawalAddress.trim() || hasInsufficientFunds || isWithdrawing) &&
-                styles.primaryBtnDisabled,
-            ]}
-            onPress={handleProceed}
-            disabled={
-              !lptAmount ||
-              numericAmount <= 0 ||
-              !withdrawalAddress.trim() ||
-              hasInsufficientFunds ||
-              isWithdrawing
-            }
-          >
-            {isWithdrawing ? (
-              <View style={styles.loaderRow}>
-                <LoaderCircle size={20} color="#fff" />
-                <Text style={styles.primaryBtnText}>Processing..</Text>
+            {/* Network */}
+            <View style={{ marginTop: 8 }}>
+              <Text style={styles.sectionLabel}>Network</Text>
+              <View style={styles.addressRow}>
+                <TextInput
+                  style={styles.addressInput}
+                  value={network}
+                  editable={false}
+                />
               </View>
-            ) : (
-              <Text style={styles.primaryBtnText}>Withdraw</Text>
-            )}
-          </TouchableOpacity>
-        )}
-      </View>
+            </View>
 
+            {/* Transfer Summary */}
+            <View style={{ marginTop: 16 }}>
+              <Text style={styles.sectionLabel}>Transfer Summary</Text>
+              <View style={styles.summaryCard}>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Amount to send</Text>
+                  <Text style={styles.summaryValue}>
+                    {formatNumber(amount)} {tokenName}
+                  </Text>
+                </View>
+                <View style={[styles.summaryRow, { borderTopWidth: 1, borderTopColor: '#2a2a2a', paddingTop: 12 }]}>
+                  <Text style={styles.summaryLabel}>Available balance</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Wallet2 size={16} color="#86B3F7" />
+                    <Text style={styles.summaryValue}>
+                      {walletBalance.toLocaleString()} {tokenName}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+          </ScrollView>
+
+          {/* Confirm transfer Step 2 */}
+          <View style={styles.footer}>
+            <TouchableOpacity
+              style={[
+                styles.primaryBtn,
+                (!withdrawalAddress || withdrawalAddress.trim() === '' || isWithdrawing) && styles.primaryBtnDisabled,
+              ]}
+              onPress={handleConfirmTransfer}
+              disabled={!withdrawalAddress || withdrawalAddress.trim() === '' || isWithdrawing}
+            >
+              {isWithdrawing ? (
+                <View style={styles.loaderRow}>
+                  <LoaderCircle size={20} color="#fff" />
+                  <Text style={styles.primaryBtnText}>Processing...</Text>
+                </View>
+              ) : (
+                <Text style={[
+                  styles.primaryBtnText,
+                  (!withdrawalAddress || withdrawalAddress.trim() === '') && styles.primaryBtnTextDisabled,
+                ]}>
+                  Confirm Transfer
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
+
+      {/* Drawers */}
       <HelpDrawer
         isOpen={showHelpDrawer}
         onClose={() => setShowHelpDrawer(false)}
         title="Withdraw Guide"
         content={[
-          'Withdraw from your wallet balance to other exchanges or wallets.',
-          'Enter the amount and the address and confirm the withdrawal.',
+          'Withdraw from your wallet balance to other exchanges or local currency.',
+          "Choose 'Withdraw NGN' to transfer to your bank via our fiat partner.",
+          "Choose 'Transfer to wallet' to send tokens onchain to another wallet.",
         ]}
       />
       <ErrorDrawer
@@ -446,6 +517,39 @@ export const WithdrawScreen: React.FC = () => {
         title="Withdraw Successful!"
         message={successMessage}
       />
+
+      {/* Account Not Linked Drawer */}
+      <AccountNotLinkedDrawer
+        isOpen={showBankLinkedDrawer}
+        onClose={() => setShowBankLinkedDrawer(false)}
+        onLinkAccount={() => {
+          setShowBankLinkedDrawer(false);
+          (navigation as any).navigate('Profile');
+        }}
+      />
+
+      {/* Fiat RampDrawer */}
+      <RampDrawer
+        isOpen={showFiatDrawer}
+        onClose={() => setShowFiatDrawer(false)}
+        onConfirm={handleFiatConfirm}
+        details={{
+          type: 'sell',
+          tokenAmount: numericAmount,
+          tokenName,
+          fiatAmount: fiatEquivalent || 0,
+          fiatSymbol: currencySymbol,
+          fiatCurrency: userCurrency,
+          exchangeRate: 0,
+          processingTime: '2-3mins',
+          bankCode: state.user?.linked_account?.bank_code ?? undefined,
+          bankName: state.user?.linked_account?.bank_name ?? undefined,
+          bankAccountNumber: state.user?.linked_account?.account_number ?? undefined,
+          bankAccountName: state.user?.full_name || '',
+          customerEmail: state.user?.email || '',
+          customerName: state.user?.full_name || '',
+        }}
+      />
     </View>
   );
 };
@@ -456,14 +560,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingBottom: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
   },
- 
-  headerTitle: { fontSize: 18, fontWeight: '500', color: '#fff' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   helpBtn: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: 20,
     backgroundColor: '#2a2a2a',
     alignItems: 'center',
@@ -471,75 +574,84 @@ const styles = StyleSheet.create({
   },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 24, paddingBottom: 28 },
-  providerCard: {
+
+  // Step 1
+  amountSection: { paddingVertical: 10 },
+  amountLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '500', marginLeft: 4, marginBottom: 4 },
+  inputWrap: { backgroundColor: '#1a1a1a', borderRadius: 12, padding: 12 },
+  input: { color: COLORS.text, fontSize: 18, fontWeight: '500', padding: 0 },
+  tokenHint: { color: '#9ca3af', fontSize: 12, marginTop: 8, marginLeft: 8 },
+  insufficientText: { color: '#fca5a5', fontSize: 12, marginTop: 8, marginLeft: 8 },
+
+  presetRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
+  presetBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    backgroundColor: '#1a1a1a',
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  presetBtnActive: { backgroundColor: COLORS.accent },
+  presetText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '500' },
+  presetTextActive: { color: '#000' },
+
+  methodLabel: { color: 'rgba(255,255,255,0.9)', fontSize: 16, fontWeight: '500', marginBottom: 12, marginTop: 16 },
+  methodBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
     backgroundColor: '#1a1a1a',
     borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#2a2a2a',
+    marginBottom: 12,
+    gap: 12,
   },
-  providerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  providerImg: { width: 32, height: 32 },
-  providerTitle: { color: 'rgba(255,255,255,0.9)', fontSize: 14, fontWeight: '500' },
-  providerApy: { color: '#9ca3af', fontSize: 12, marginTop: 2 },
-  sectionLabel: { color: 'rgba(255,255,255,0.9)', fontSize: 16, fontWeight: '500', marginVertical: 8 },
+  methodBtnActive: {
+    borderColor: COLORS.accent,
+    backgroundColor: 'rgba(199, 239, 107, 0.1)',
+  },
+  methodText: { flex: 1, color: COLORS.text, fontSize: 16 },
+  methodTextActive: { fontWeight: '500' },
+
+  // Step 2
+  sectionLabel: { color: 'rgba(255,255,255,0.9)', fontSize: 16, fontWeight: '500', marginBottom: 8 },
   addressRow: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#1a1a1a',
     borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderWidth: 1,
     borderColor: '#2a2a2a',
   },
-  input: { flex: 1, color: '#fff', fontSize: 16 },
-  inputAmount: { fontWeight: '500' },
-  inputDisabled: { color: 'rgba(255,255,255,0.5)' },
+  addressInput: { flex: 1, color: '#fff', fontSize: 16, padding: 0 },
   pasteBtn: { paddingVertical: 8, paddingLeft: 12 },
   pasteText: { color: COLORS.accent, fontSize: 12, fontWeight: '500' },
-  pasteBtnDisabled: { opacity: 0.5 },
-  amountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1a1a1a',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginBottom: 6,
-    borderWidth: 1,
-    borderColor: '#2a2a2a',
-    gap: 12,
-  },
-  fiatHint: { color: '#9ca3af', fontSize: 12, marginLeft: 8, marginBottom: 16 },
-  balanceCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+
+  summaryCard: {
     backgroundColor: '#1a1a1a',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
     borderColor: '#2a2a2a',
   },
-  balanceText: { color: '#9ca3af', fontSize: 14 },
-  insufficientText: { color: '#fca5a5', fontSize: 12, marginTop: 8, marginLeft: 8 },
-  guideBox: {
-    marginTop: 20,
-    backgroundColor: '#1a1a1a',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#2a2a2a',
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
   },
-  guideTitle: { color: '#9ca3af', fontSize: 12, fontWeight: '600', marginBottom: 8 },
-  guideStep: { color: '#9ca3af', fontSize: 12, lineHeight: 20, marginBottom: 4 },
+  summaryLabel: { color: '#9ca3af', fontSize: 13 },
+  summaryValue: { color: '#fff', fontSize: 13, fontWeight: '500' },
+
+  // Footer
   footer: {
     paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 40,
-    
     borderTopColor: '#2a2a2a',
   },
   primaryBtn: {
@@ -551,5 +663,6 @@ const styles = StyleSheet.create({
   },
   primaryBtnDisabled: { backgroundColor: '#636363', opacity: 0.9 },
   primaryBtnText: { color: '#000', fontSize: 18, fontWeight: '600' },
+  primaryBtnTextDisabled: { color: '#fff' },
   loaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

@@ -7,7 +7,8 @@ export type RootStackParamList = {
   EarnScreen: undefined;
   Profile: undefined;
   Campaign: undefined;
-  Notifications: { initialTab?: 'notifications' | 'history' };
+  Notifications: undefined;
+  TransactionHistory: undefined;
   WalletDetail: { walletType: 'savings' | 'staking' };
   TransactionDetail: { id: string };
   Deposit: { walletType?: 'savings' | 'staking'; presetAmount?: number; provider?: 'perena' | 'maple'; tierTitle?: string };
@@ -23,7 +24,7 @@ export type RootStackParamList = {
   Portfolio: { walletType?: 'savings' | 'staking' };
   PortfolioSummary: { walletType?: 'savings' | 'staking' };
   PortfolioPositions: { walletType?: 'savings' | 'staking' };
-  Withdraw: { walletType?: 'savings' | 'staking'; provider?: 'maple' | 'perena'; tierTitle?: string; lptAmount?: string };
+  Withdraw: { walletType?: 'savings' | 'staking'; provider?: 'maple' | 'perena'; tierTitle?: string; amount?: string };
   LearnDetail: { slug: string };
   Login: undefined;
   Signup: undefined;

@@ -133,7 +133,7 @@ export const SaveScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
             <ChevronLeft size={24} color="#86B3F7" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Vest</Text>
@@ -362,8 +362,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 16,
   },
-  backBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: COLORS.text },
+  headerBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   helpBtn: {
     width: 36,
     height: 36,

@@ -1,7 +1,5 @@
 /**
  * Validator Details Screen
- * Matches web ValidatorDetailsPage: chart, actions (Vest, Unvest, Withdraw, Share),
- * drawers (Help, Share, Unstake restriction, Move stake, Withdraw confirm), OTP, Success/Error.
  */
 import React, { useMemo, useState, useEffect } from 'react';
 import {
@@ -31,7 +29,7 @@ import { formatEarnings } from '../lib/formatters';
 import { getEarliestUnbondingTime } from '../lib/unbondingTime';
 import { delegationService } from '../services/delegation/delegationService';
 import { totpService } from '../services/totp/totpService';
-import { COLORS } from '../theme/colors';
+import { COLORS } from '../theme/colors';     
 
 export const ValidatorDetailsScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -531,10 +529,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 16,
   },
-  headerBtn: { padding: 8, minWidth: 40 },
+  headerBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.text,
     flex: 1,
     textAlign: 'center',

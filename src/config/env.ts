@@ -1,17 +1,46 @@
 /**
  * Environment configuration for mobile app
  */
-const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_BASE_URL ||
-  'https://lisar-api-1.onrender.com/api/v1';
+const getApiBaseUrl = (): string => {
+  const isProduction = process.env.EXPO_PUBLIC_ENV === "production";
+  const isStaging = process.env.EXPO_PUBLIC_ENV === "staging";
 
-const WEB_APP_URL = process.env.EXPO_PUBLIC_WEB_APP_URL || 'https://lisarstake.com';
+  if (isStaging && process.env.EXPO_PUBLIC_API_BASE_URL_STAGING) {
+    return process.env.EXPO_PUBLIC_API_BASE_URL_STAGING;
+  }
 
-const MAPLE_USDC_POOL_ID =
-  process.env.EXPO_PUBLIC_MAPLE_USDC_POOL_ID || '0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b';
+  if (isProduction && process.env.EXPO_PUBLIC_API_BASE_URL) {
+    return process.env.EXPO_PUBLIC_API_BASE_URL;
+  }
+
+  // Development fallback
+  return process.env.EXPO_PUBLIC_API_BASE_URL_STAGING;
+};
+
+const getRampApiBaseUrl = (): string => {
+  const isProduction = process.env.EXPO_PUBLIC_ENV === "production";
+  const isStaging = process.env.EXPO_PUBLIC_ENV === "staging";
+
+  if (isStaging && process.env.EXPO_PUBLIC_RAMP_API_BASE_URL_STAGING) {
+    return process.env.EXPO_PUBLIC_RAMP_API_BASE_URL_STAGING;
+  }
+
+  if (isProduction && process.env.EXPO_PUBLIC_RAMP_API_BASE_URL) {
+    return process.env.EXPO_PUBLIC_RAMP_API_BASE_URL;
+  }
+
+  // Development fallback
+  return process.env.EXPO_PUBLIC_RAMP_API_BASE_URL || "";
+};
+
+const API_BASE_URL = getApiBaseUrl();
+const WEB_APP_URL = process.env.EXPO_PUBLIC_WEB_APP_URL;
+const RAMP_API_BASE_URL = getRampApiBaseUrl();
+const RAMP_API_KEY = process.env.EXPO_PUBLIC_RAMP_API_KEY;
 
 export const env = {
   API_BASE_URL,
   WEB_APP_URL,
-  MAPLE_USDC_POOL_ID,
+  RAMP_API_BASE_URL,
+  RAMP_API_KEY,
 };

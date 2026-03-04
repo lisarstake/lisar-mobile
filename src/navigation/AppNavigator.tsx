@@ -10,7 +10,7 @@ import {
 } from '../screens';
 import { MainTabs } from './MainTabs';
 import { OverlayProvider } from '../contexts/OverlayContext';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { Loader } from '../components/ui/Loader';
 import { COLORS } from '../theme/colors';
 
 type AuthStackParamList = {
@@ -25,11 +25,7 @@ export const AppNavigator: React.FC = () => {
   const { state } = useAuth();
 
   if (state.isLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={COLORS.accent} />
-      </View>
-    );
+    return <Loader />;
   }
 
   return (
@@ -54,12 +50,3 @@ export const AppNavigator: React.FC = () => {
     </NavigationContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: COLORS.screenBg,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-});

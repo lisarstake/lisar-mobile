@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../contexts/AuthContext';
 import { env } from '../config/env';
+import { useDelegation } from '../contexts/DelegationContext';
 
 interface StablesApy {
   maple: number | null;
@@ -16,14 +17,14 @@ const FALLBACK_GROWTH = 0.68;
 
 export const useStablesApy = (): StablesApy => {
   const { state } = useAuth();
+  const { userDelegation } = useDelegation();
   const [perenaApy, setPerenaApy] = useState<number | null>(null);
-  const [growthApy, setGrowthApy] = useState<number | null>(null);
+  const [orchestrators, setOrchestrators] = useState<Array<{ address: string; apy: number | string }>>([]);
   const [apyLoading, setApyLoading] = useState(true);
 
   const loadApys = useCallback(async () => {
     if (!state.user?.wallet_address) {
       setPerenaApy(null);
-      setGrowthApy(null);
       setApyLoading(false);
       return;
     }
@@ -55,17 +56,7 @@ export const useStablesApy = (): StablesApy => {
         const data = await orchRes.value.json();
         const list = data?.data ?? data;
         const arr = Array.isArray(list) ? list : [];
-        const top = arr[0];
-        const apyVal = top?.apy;
-        if (apyVal != null) {
-          const parsed =
-            typeof apyVal === 'string'
-              ? parseFloat(String(apyVal).replace('%', '')) || 0
-              : typeof apyVal === 'number'
-                ? apyVal
-                : 0;
-          setGrowthApy(parsed / 100);
-        }
+        setOrchestrators(arr);
       }
     } catch {
       // Keep null
@@ -78,10 +69,29 @@ export const useStablesApy = (): StablesApy => {
     loadApys();
   }, [loadApys]);
 
+  const calculatedGrowthApy = useMemo(() => {
+    if (!userDelegation?.delegate?.id || orchestrators.length === 0) {
+      return null;
+    }
+    const delegateId = userDelegation.delegate.id;
+    const orchestrator = orchestrators.find(
+      (orch) => orch.address?.toLowerCase() === delegateId?.toLowerCase()
+    );
+    if (!orchestrator?.apy) return null;
+    const apyValue = orchestrator.apy;
+    const parsed =
+      typeof apyValue === 'string'
+        ? parseFloat(String(apyValue).replace('%', '')) || 0
+        : typeof apyValue === 'number'
+          ? apyValue
+          : 0;
+    return parsed / 100;
+  }, [userDelegation, orchestrators]);
+
   return {
     maple: null,
     perena: perenaApy,
-    growth: growthApy,
+    growth: calculatedGrowthApy,
     isLoading: apyLoading,
   };
 };

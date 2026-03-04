@@ -17,16 +17,13 @@ import { useCampaign } from '../contexts/CampaignContext';
 import { usePrices, getCurrencySymbol } from '../hooks/usePrices';
 import { Ionicons } from '@expo/vector-icons';
 import { ChevronRight } from 'lucide-react-native';
-import { AddCashModal } from '../components/AddCashModal';
-import { PortfolioSelectionModal } from '../components/PortfolioSelectionModal';
+import { AddCashModal } from '../components/general/AddCashModal';
+import { PortfolioSelectionModal } from '../components/general/PortfolioSelectionModal';
 import { LisarLines } from '../components/ui/LisarLines';
 import Highyield3Svg from '../../assets/highyield-3.svg';
 import Highyield1Svg from '../../assets/highyield-1.svg';
 import { useNotification } from '../contexts/NotificationContext';
-import { notificationService, SystemNotification } from '../services/notifications/notificationService';
 import { COLORS } from '../theme/colors';
-
-const DISMISSED_IDS_KEY = 'dismissed_system_notifications';
 
 const ADD_CASH_AMOUNTS = [20000, 50000, 100000, 250000, 500000];
 
@@ -67,41 +64,7 @@ export const HomeScreen: React.FC = () => {
   const [showAddCashModal, setShowAddCashModal] = useState(false);
   const [showPortfolioModal, setShowPortfolioModal] = useState(false);
   const [selectedAddAmount, setSelectedAddAmount] = useState<number | null>(null);
-  const [systemNotifications, setSystemNotifications] = useState<SystemNotification[]>([]);
-  const [dismissedNotificationIds, setDismissedNotificationIds] = useState<Set<string>>(new Set());
-  const { unreadCount } = useNotification();
-
-  useEffect(() => {
-    AsyncStorage.getItem(DISMISSED_IDS_KEY).then((saved) => {
-      if (saved) {
-        try {
-          const arr = JSON.parse(saved) as string[];
-          setDismissedNotificationIds(new Set(arr));
-        } catch {
-          // ignore
-        }
-      }
-    });
-  }, []);
-
-  useEffect(() => {
-    AsyncStorage.setItem(DISMISSED_IDS_KEY, JSON.stringify([...dismissedNotificationIds]));
-  }, [dismissedNotificationIds]);
-
-  useEffect(() => {
-    notificationService.getSystemNotifications(10).then((res) => {
-      if (res.success && res.data) setSystemNotifications(res.data);
-    });
-  }, []);
-
-  const activeSystemNotifications = useMemo(
-    () => systemNotifications.filter((n) => !dismissedNotificationIds.has(n.id)),
-    [systemNotifications, dismissedNotificationIds]
-  );
-
-  const handleDismissNotification = (id: string) => {
-    setDismissedNotificationIds((prev) => new Set([...prev, id]));
-  };
+  const { unreadCount, activeSystemNotifications, dismissSystemNotification: handleDismissNotification } = useNotification();
 
   const fiatCurrency = (state.user?.fiat_type || 'USD').toUpperCase();
   const fiatSymbol = getCurrencySymbol(fiatCurrency);
@@ -147,12 +110,8 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 16 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header - scrolls with content */}
+      {/* Sticky Header */}
+      <View style={[styles.stickyHeader, { paddingTop: insets.top + 16 }]}>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <TouchableOpacity
@@ -195,7 +154,13 @@ export const HomeScreen: React.FC = () => {
             </View>
           </TouchableOpacity>
         </View>
+      </View>
 
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Total Balance Card */}
         <View style={styles.balanceCard}>
           <LisarLines position="top-right" width={185} height={140} />
@@ -434,12 +399,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.screenBg,
   },
+  stickyHeader: {
+    backgroundColor: COLORS.screenBg,
+    paddingHorizontal: 24,
+    paddingBottom: 8,
+    zIndex: 100,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 0,
-    paddingBottom: 20,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -512,7 +481,7 @@ const styles = StyleSheet.create({
     minHeight: 100,
     borderWidth: 1,
     borderColor: '#2a2a2a',
-    marginBottom: 0,
+    marginTop: 10,
     overflow: 'hidden',
     position: 'relative',
   },

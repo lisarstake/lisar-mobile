@@ -41,6 +41,12 @@ export interface ForgotPasswordResponse {
   success: boolean;
 }
 
+export interface LinkedAccount {
+  account_number: string;
+  bank_code: string;
+  bank_name: string;
+}
+
 export interface UpdateProfileRequest {
   full_name?: string;
   img?: string;
@@ -48,6 +54,7 @@ export interface UpdateProfileRequest {
   country?: string;
   state?: string;
   fiat_type?: string;
+  linked_account?: LinkedAccount | null;
 }
 
 export interface User {
@@ -65,6 +72,7 @@ export interface User {
   country?: string;
   state?: string;
   fiat_type?: string;
+  linked_account?: LinkedAccount | null;
   fiat_balance: number;
   lpt_balance: number;
   is_suspended: boolean;
@@ -97,4 +105,34 @@ export interface RefreshTokenResponse {
   expires_in: number;
   expires_at: number;
   token_type: string;
+}
+
+// Google OAuth (match web for callback response)
+export interface GoogleOAuthUser {
+  id: string;
+  email: string;
+  email_confirmed_at?: string;
+  user_metadata: {
+    full_name?: string;
+    wallet_address?: string;
+    avatar_url?: string;
+    picture?: string;
+  };
+  created_at: string;
+  updated_at: string;
+  last_sign_in_at?: string;
+}
+
+export interface GoogleOAuthWallet {
+  wallet_id: string;
+  wallet_address: string;
+  privy_user_id: string;
+}
+
+export interface GoogleOAuthResponse {
+  success?: boolean;
+  message?: string;
+  user: GoogleOAuthUser;
+  session: Session;
+  wallet: GoogleOAuthWallet;
 }

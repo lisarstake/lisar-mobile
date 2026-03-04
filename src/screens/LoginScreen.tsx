@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { useAlert } from '../contexts/AlertContext';
+import { useBiometric } from '../contexts/BiometricContext';
+import { authService } from '../services/auth/authService';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { COLORS } from '../theme/colors';
 import { GoogleLogo } from '../components/ui/GoogleLogo';
@@ -20,12 +22,39 @@ import { GoogleLogo } from '../components/ui/GoogleLogo';
 export const LoginScreen: React.FC<{
   navigation: { navigate: (name: string, params?: object) => void };
 }> = ({ navigation }) => {
-  const { signin, signinWithGoogle, state } = useAuth();
+  const { signin, signinWithGoogle, state, refreshUser } = useAuth();
   const { showError } = useAlert();
+  const { isBiometricEnabled, authenticateWithBiometric } = useBiometric();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isBiometricEnabled && !state.isLoading) {
+      const attemptBiometricLogin = async () => {
+        try {
+          const credentials = await authenticateWithBiometric();
+          if (credentials && credentials.refreshToken) {
+            const refreshResponse = await authService.refreshToken({ refreshToken: credentials.refreshToken });
+            if (refreshResponse.success && refreshResponse.data) {
+              await authService.setTokens(
+                refreshResponse.data.access_token,
+                refreshResponse.data.refresh_token,
+                refreshResponse.data.expires_at
+              );
+              await refreshUser();
+            } else {
+              showError('Something went wrong', 'Biometric sign-in failed. Please log in manually.');
+            }
+          }
+        } catch {
+          // Silent fail - user can still login manually
+        }
+      };
+      attemptBiometricLogin();
+    }
+  }, [isBiometricEnabled]);
 
   const handleSubmit = async () => {
     if (!email || !password || isSubmitting) return;
@@ -33,7 +62,7 @@ export const LoginScreen: React.FC<{
     try {
       const response = await signin(email, password, true);
       if (response.success) {
-        // Auth state update will switch navigator to Wallet
+      
       } else {
         showError(
           'Something went wrong',

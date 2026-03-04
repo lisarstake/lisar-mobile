@@ -35,7 +35,7 @@ export const CampaignScreen: React.FC<{
       >
         <View style={styles.header}>
           <TouchableOpacity
-            style={styles.backButton}
+            style={styles.headerBtn}
             onPress={() => navigation?.goBack()}
           >
             <ChevronLeft size={24} color={COLORS.accent} />
@@ -82,18 +82,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 0,
-    paddingVertical: 12,
+    paddingVertical: 16,
   },
-  backButton: {
-    padding: 8,
+  headerBtn: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.text,
   },
-  helpButton: {
-    padding: 8,
+  helpButton: { 
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#2a2a2a',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   scrollView: { flex: 1 },
   scrollContent: {

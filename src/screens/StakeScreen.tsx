@@ -86,11 +86,11 @@ export const StakeScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
             <ChevronLeft size={24} color={COLORS.accent} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Vest LPT</Text>
-          <View style={styles.backBtn} />
+          <View style={styles.headerBtn} />
         </View>
         <Text style={styles.label}>Amount (LPT)</Text>
         <View style={styles.inputRow}>
@@ -147,8 +147,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 16,
   },
-  backBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: COLORS.text },
+  headerBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
   label: { color: '#9ca3af', fontSize: 14, marginBottom: 8 },

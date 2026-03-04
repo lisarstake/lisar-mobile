@@ -1,5 +1,5 @@
 /**
- * Action Drawer - modal with title, content paragraphs, and action buttons.
+ * Action Drawer - bottom sheet with title, content paragraphs, and action buttons.
  * Supports optional confirmation step before running an action.
  */
 import React, { useState, useEffect } from 'react';
@@ -7,10 +7,11 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ActivityIndicator,
+  Pressable,
 } from 'react-native';
+import { useOverlay } from '../../contexts/OverlayContext';
 import { COLORS } from '../../theme/colors';
 
 export interface ActionDrawerAction {
@@ -42,6 +43,7 @@ export const ActionDrawer: React.FC<ActionDrawerProps> = ({
   actions,
   isProcessing,
 }) => {
+  const { showDrawer, hideDrawer } = useOverlay();
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [pendingAction, setPendingAction] = useState<ActionDrawerAction | null>(null);
 
@@ -82,14 +84,10 @@ export const ActionDrawer: React.FC<ActionDrawerProps> = ({
     ? [pendingAction.confirmation.message]
     : content;
 
-  return (
-    <Modal visible={isOpen} transparent animationType="slide">
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <View style={styles.content} onStartShouldSetResponder={() => true}>
+  useEffect(() => {
+    if (isOpen) {
+      showDrawer(
+        <Pressable onPress={(e) => e.stopPropagation()}>
           <View style={styles.handle} />
           <Text style={styles.title}>{displayTitle}</Text>
           <View style={styles.body}>
@@ -153,24 +151,18 @@ export const ActionDrawer: React.FC<ActionDrawerProps> = ({
               })}
             </View>
           )}
-        </View>
-      </TouchableOpacity>
-    </Modal>
-  );
+        </Pressable>,
+        { onClose: () => !isProcessing && onClose() }
+      );
+      return () => hideDrawer();
+    }
+  }, [isOpen, displayTitle, displayContent, showConfirmation, pendingAction, actions, isProcessing, onClose, showDrawer, hideDrawer]);
+
+  return null;
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
   content: {
-    backgroundColor: '#1a1a1a',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    paddingBottom: 40,
     maxHeight: '85%',
   },
   handle: {

@@ -24,11 +24,11 @@ export const DepositWebViewScreen: React.FC = () => {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleClose} style={styles.backBtn}>
+        <TouchableOpacity onPress={handleClose} style={styles.headerBtn}>
           <Ionicons name="close" size={24} color={COLORS.accent} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Deposit</Text>
-        <View style={styles.backBtn} />
+        <View style={styles.headerBtn} />
       </View>
       <WebView
         source={{ uri: url }}
@@ -55,10 +55,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 0,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
-  backBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: COLORS.text },
+  headerBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   webview: { flex: 1 },
 });

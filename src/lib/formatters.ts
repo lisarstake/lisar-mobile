@@ -14,7 +14,7 @@ export const parseFormattedNumber = (value: string): string => {
   return value.replace(/,/g, '');
 };
 
-/** Format earnings (LPT) - matches web formatEarnings */
+/** Format earnings (LPT) */
 export const formatEarnings = (value: number): string => {
   if (value >= 100000) return `${Math.round(value / 1000)}k`;
   if (value >= 10000) return `${(value / 1000).toFixed(1)}k`;
@@ -31,7 +31,7 @@ export const formatEarnings = (value: number): string => {
   return result.includes('.') ? result : value.toFixed(2);
 };
 
-/** Format stables (USD) - matches web formatStables */
+/** Format stables (USD) */
 export const formatStables = (value: number): string => {
   if (value >= 100000) return `${(value / 1000).toFixed(1)}k`;
   if (value >= 10000) return `${(value / 1000).toFixed(1)}k`;
@@ -39,7 +39,7 @@ export const formatStables = (value: number): string => {
   return value.toFixed(1);
 };
 
-/** Format lifetime values - matches web formatLifetime */
+/** Format lifetime values */
 export const formatLifetime = (value: number): string => {
   if (value >= 100000) return `${(value / 1000).toFixed(2)}k`;
   if (value >= 10000) return `${(value / 1000).toFixed(2)}k`;

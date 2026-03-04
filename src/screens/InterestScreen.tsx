@@ -7,16 +7,20 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
+  Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CircleQuestionMark } from 'lucide-react-native';
+import { CircleQuestionMark, ChevronDown } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
 import { useStablesApy, FALLBACK_PERENA, FALLBACK_GROWTH } from '../hooks/useStablesApy';
 import { useOrchestrators } from '../hooks/useOrchestrators';
 import { delegationService } from '../services/delegation/delegationService';
 import { formatNumber, parseFormattedNumber } from '../lib/formatters';
+import { useOverlay } from '../contexts/OverlayContext';
 import { COLORS } from '../theme/colors';
+import Highyield3Svg from '../../assets/highyield-3.svg';
+import Highyield1Svg from '../../assets/highyield-1.svg';
 
 type AccountPlan = { id: 'savings' | 'growth'; name: string; apy: number };
 type Currency = 'USD' | 'LPT' | 'NGN' | 'GBP';
@@ -26,6 +30,7 @@ export const InterestScreen: React.FC = () => {
   const { state } = useAuth();
   const { perena: perenaApy, growth: growthApy } = useStablesApy();
   const { orchestrators } = useOrchestrators();
+  const { showDrawer, hideDrawer } = useOverlay();
 
   const [showCurrencyDropdown, setShowCurrencyDropdown] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<AccountPlan>({
@@ -64,6 +69,46 @@ export const InterestScreen: React.FC = () => {
     ],
     [effectiveSavingsApy, effectiveGrowthApy]
   );
+
+  const openAccountDrawer = () => {
+    showDrawer(
+      <Pressable onPress={(e) => e.stopPropagation()}>
+        <View style={styles.drawerHandle} />
+        <Text style={styles.drawerTitle}>Select Account</Text>
+        <View style={styles.drawerOptions}>
+          {accountPlans.map((plan) => (
+            <TouchableOpacity
+              key={plan.id}
+              style={[
+                styles.drawerOption,
+                selectedPlan.id === plan.id && styles.drawerOptionActive,
+              ]}
+              onPress={() => {
+                setSelectedPlan(plan);
+                hideDrawer();
+              }}
+              activeOpacity={0.8}
+            >
+              {plan.id === 'savings' ? (
+                <Highyield3Svg width={40} height={40} />
+              ) : (
+                <Highyield1Svg width={32} height={32} />
+              )}
+              <View style={styles.drawerOptionContent}>
+                <Text style={styles.drawerOptionText}>{plan.name}</Text>
+                <Text style={styles.drawerOptionSubtext}>APY: {plan.apy.toFixed(1)}%</Text>
+              </View>
+              {selectedPlan.id === plan.id && (
+                <Ionicons name="checkmark-circle" size={22} color={COLORS.accent} />
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+      </Pressable>
+    );
+  };
+
+  const currentPlan = accountPlans.find((p) => p.id === selectedPlan.id);
 
   const apy = accountPlans.find((p) => p.id === selectedPlan.id)?.apy ?? selectedPlan.apy ?? 0;
   const numericAmount = parseFloat(parseFormattedNumber(delegationAmount)) || 0;
@@ -128,12 +173,8 @@ export const InterestScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
+      {/* Sticky Header */}
+      <View style={[styles.stickyHeader, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <View>
             <Text style={styles.title}>Interest Calculator</Text>
@@ -143,31 +184,31 @@ export const InterestScreen: React.FC = () => {
             <CircleQuestionMark size={16} color="#86B3F7" />
           </TouchableOpacity>
         </View>
+      </View>
 
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Select Account */}
         <View style={styles.section}>
           <Text style={styles.label}>Select Account</Text>
-          <View style={styles.planPicker}>
-            {accountPlans.map((plan) => (
-              <TouchableOpacity
-                key={plan.id}
-                style={[
-                  styles.planOption,
-                  selectedPlan.id === plan.id && styles.planOptionActive,
-                ]}
-                onPress={() => setSelectedPlan(plan)}
-              >
-                <Text
-                  style={[
-                    styles.planOptionText,
-                    selectedPlan.id === plan.id && styles.planOptionTextActive,
-                  ]}
-                >
-                  {plan.name} - APY: {plan.apy}%
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <TouchableOpacity
+            style={styles.accountSelector}
+            onPress={openAccountDrawer}
+            activeOpacity={0.7}
+          >
+            {selectedPlan.id === 'savings' ? (
+              <Highyield3Svg width={40} height={40} />
+            ) : (
+              <Highyield1Svg width={32} height={32} />
+            )}
+            <Text style={styles.accountSelectorText}>
+              {currentPlan?.name || 'Select Account'} - APY: {currentPlan?.apy.toFixed(1) ?? 0}%
+            </Text>
+            <ChevronDown size={16} color="#9ca3af" />
+          </TouchableOpacity>
         </View>
 
         {/* Amount */}
@@ -301,6 +342,70 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.screenBg,
   },
+  stickyHeader: {
+    backgroundColor: COLORS.screenBg,
+    paddingHorizontal: 24,
+    zIndex: 100,
+  },
+  drawerHandle: {
+    width: 40,
+    height: 4,
+    backgroundColor: '#4b5563',
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  drawerTitle: {
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 20,
+  },
+  drawerOptions: {
+    gap: 4,
+  },
+  drawerOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    backgroundColor: '#121212',
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  drawerOptionActive: {
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+  },
+  drawerOptionContent: {
+    flex: 1,
+  },
+  drawerOptionText: {
+    color: COLORS.text,
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  drawerOptionSubtext: {
+    color: '#9ca3af',
+    fontSize: 13,
+    marginTop: 2,
+  },
+  accountSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#121212',
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+  },
+  accountSelectorText: {
+    flex: 1,
+    color: COLORS.text,
+    fontSize: 16,
+    fontWeight: '500',
+  },
   scrollView: { flex: 1 },
   scrollContent: {
     paddingHorizontal: 24,
@@ -337,7 +442,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#9ca3af',
     fontWeight: '500',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   planPicker: {
     flexDirection: 'row',
@@ -368,7 +473,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 0,
   },
   currencyToggle: {
     flexDirection: 'row',
@@ -415,7 +520,7 @@ const styles = StyleSheet.create({
   projectedCard: {
     backgroundColor: '#1a1a1a',
     borderRadius: 12,
-    padding: 24,
+    padding: 20,
     alignItems: 'center',
     marginBottom: 24,
   },
@@ -428,7 +533,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 20,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: 8,
   },
   apyBadge: {
     color: COLORS.accent,
@@ -444,7 +549,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 16,
     fontWeight: '600',
-    marginBottom: 16,
+    marginBottom: 8,
   },
   returnsCard: {
     backgroundColor: '#1a1a1a',

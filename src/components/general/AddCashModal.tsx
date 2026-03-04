@@ -1,10 +1,10 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Pressable } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
-import { COLORS } from '../theme/colors';
-import { useOverlay } from '../contexts/OverlayContext';
-import Highyield3Svg from '../../assets/highyield-3.svg';
-import Highyield1Svg from '../../assets/highyield-1.svg';
+import { COLORS } from '../../theme/colors';
+import { useOverlay } from '../../contexts/OverlayContext';
+import Highyield3Svg from '../../../assets/highyield-3.svg';
+import Highyield1Svg from '../../../assets/highyield-1.svg';
 
 interface AddCashModalProps {
   visible: boolean;

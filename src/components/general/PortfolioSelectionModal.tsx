@@ -1,13 +1,12 @@
 /**
- * Portfolio Selection Modal - matches web PortfolioSelectionDrawer
- * User selects Savings or Growth, then navigates to Portfolio (not WalletDetail)
+ * Portfolio Selection Modal
  */
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Pressable } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
-import { useOverlay } from '../contexts/OverlayContext';
-import Highyield3Svg from '../../assets/highyield-3.svg';
-import Highyield1Svg from '../../assets/highyield-1.svg';
+import { useOverlay } from '../../contexts/OverlayContext';
+import Highyield3Svg from '../../../assets/highyield-3.svg';
+import Highyield1Svg from '../../../assets/highyield-1.svg';
 
 interface PortfolioSelectionModalProps {
   isOpen: boolean;

@@ -11,6 +11,19 @@ import React, {
 } from 'react';
 import type { User, Wallet, Session, UpdateProfileRequest, AuthApiResponse } from '../services/auth/types';
 import { authService } from '../services/auth/authService';
+import { walletService } from '../services/wallet/walletService';
+
+
+async function ensureSolanaWalletAfterSignup(): Promise<void> {
+  try {
+    const r = await walletService.getWallets('solana');
+    if (r.success && r.wallets.length === 0) {
+      await walletService.createSolanaWallet({ make_primary: true });
+    }
+  } catch {
+ 
+  }
+}
 
 interface AuthState {
   user: User | null;
@@ -253,6 +266,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
               session,
             },
           });
+
+          // Create Solana wallet once at signup/first auth (idempotent; never creates again)
+          ensureSolanaWalletAfterSignup();
         }
       } else {
         dispatch({
@@ -274,21 +290,105 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const signinWithGoogle = async (): Promise<void> => {
+    const redirectUri = 'lisar://auth/callback';
     try {
-      const response = await authService.initiateGoogleAuth();
-      if (response.success && response.data?.url) {
-        const WebBrowser = await import('expo-web-browser');
-        // Open Google OAuth URL (lisar://auth/callback) TODO: ensure backend supports mobile redirect
-        await WebBrowser.openAuthSessionAsync(
-          response.data.url,
-          'lisar://auth/callback'
-        );
-      } else {
+      dispatch({ type: 'AUTH_START' });
+      const response = await authService.initiateGoogleAuth(redirectUri);
+      if (!response.success || !response.data?.url) {
         dispatch({
           type: 'AUTH_FAILURE',
           payload: response.message || 'Google OAuth failed',
         });
+        return;
       }
+
+      const WebBrowser = await import('expo-web-browser');
+      const result = await WebBrowser.openAuthSessionAsync(
+        response.data.url,
+        redirectUri
+      );
+
+      if (result.type !== 'success' || !result.url) {
+        if (result.type === 'cancel' || result.type === 'dismiss') {
+          dispatch({ type: 'AUTH_CLEAR_ERROR' });
+        } else {
+          dispatch({
+            type: 'AUTH_FAILURE',
+            payload: 'Google sign-in was cancelled or failed',
+          });
+        }
+        return;
+      }
+
+      const callbackResponse =
+        await authService.handleGoogleCallbackFromRedirectUrl(result.url);
+
+      if (!callbackResponse.success || !callbackResponse.data) {
+        dispatch({
+          type: 'AUTH_FAILURE',
+          payload:
+            callbackResponse.message || 'Google sign-in could not be completed',
+        });
+        return;
+      }
+
+      const data = callbackResponse.data as {
+        user: { id: string; email: string; user_metadata?: Record<string, unknown>; created_at: string; updated_at: string };
+        wallet: { wallet_id: string; wallet_address: string; privy_user_id: string };
+        session: { access_token: string; refresh_token: string; expires_at?: number };
+      };
+
+      await authService.setTokens(
+        data.session.access_token,
+        data.session.refresh_token,
+        data.session.expires_at
+      );
+
+      const avatarUrl =
+        (data.user.user_metadata?.avatar_url as string) ??
+        (data.user.user_metadata?.picture as string) ??
+        '';
+      const user: User = {
+        user_id: data.user.id,
+        email: data.user.email,
+        username: data.user.email.split('@')[0],
+        full_name: (data.user.user_metadata?.full_name as string) ?? '',
+        wallet_address:
+          (data.user.user_metadata?.wallet_address as string) ??
+          data.wallet.wallet_address,
+        wallet_id: data.wallet.wallet_id,
+        chain_type: 'ethereum',
+        privy_user_id: data.wallet.privy_user_id,
+        fiat_balance: 0,
+        lpt_balance: 0,
+        is_suspended: false,
+        created_date: data.user.created_at,
+        updated_at: data.user.updated_at,
+        img: avatarUrl,
+        is_totp_enabled: false,
+      };
+      const wallet: Wallet = {
+        id: data.wallet.wallet_id,
+        address: data.wallet.wallet_address,
+        chain_type: 'ethereum',
+      };
+
+      dispatch({
+        type: 'AUTH_SUCCESS',
+        payload: {
+          user,
+          wallet,
+          session: {
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token,
+            expires_in: 3600,
+            expires_at: data.session.expires_at ?? Math.floor(Date.now() / 1000) + 3600,
+            token_type: 'bearer',
+          },
+        },
+      });
+
+      ensureSolanaWalletAfterSignup();
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : 'Google OAuth failed';

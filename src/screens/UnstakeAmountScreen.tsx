@@ -74,11 +74,11 @@ export const UnstakeAmountScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
             <ChevronLeft size={24} color={COLORS.accent} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Unstake</Text>
-          <View style={styles.backBtn} />
+          <View style={styles.headerBtn} />
         </View>
         <View style={styles.inputRow}>
           <TextInput
@@ -125,8 +125,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 16,
   },
-  backBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: COLORS.text },
+  headerBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
   inputRow: {

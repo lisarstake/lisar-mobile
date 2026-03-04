@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   Platform,
   Alert,
+  Switch,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +21,9 @@ import { ChevronLeft, ChevronDown, CircleArrowOutUpRight, Copy, Check, Camera, A
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../contexts/AuthContext';
+import { useBiometric } from '../contexts/BiometricContext';
 import { authService } from '../services/auth/authService';
+import { rampService, BankInfo } from '../services/ramp';
 import { ExportWalletDrawer } from '../components/general/ExportWalletDrawer';
 import { SuccessDrawer } from '../components/ui/SuccessDrawer';
 import { ErrorDrawer } from '../components/ui/ErrorDrawer';
@@ -37,6 +40,12 @@ export const ProfileScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { state, logout, updateProfile, refreshUser } = useAuth();
+  const { 
+    isBiometricAvailable, 
+    isBiometricEnabled, 
+    enableBiometric, 
+    disableBiometric 
+  } = useBiometric();
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -47,6 +56,8 @@ export const ProfileScreen: React.FC = () => {
     country: '',
     state: '',
     is_totp_enabled: false,
+    bankName: '',
+    bankAccountNumber: '',
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -57,12 +68,69 @@ export const ProfileScreen: React.FC = () => {
   const [showExportDrawer, setShowExportDrawer] = useState(false);
   const [addressCopied, setAddressCopied] = useState(false);
   const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
+  const [showLinkedAccount, setShowLinkedAccount] = useState(false);
+  const [banks, setBanks] = useState<BankInfo[]>([]);
+  const [banksError, setBanksError] = useState('');
+  const [bankCode, setBankCode] = useState('');
+  const [isLookingUpAccount, setIsLookingUpAccount] = useState(false);
+  const [accountLookupError, setAccountLookupError] = useState('');
+  const [showBankPicker, setShowBankPicker] = useState(false);
+  const [linkedAccount, setLinkedAccount] = useState<{
+    account_number: string;
+    bank_code: string;
+    bank_name: string;
+  } | null>(null);
+
+  useEffect(() => {
+    rampService.getBanks().then((res) => {
+      if (res.success && res.data) {
+        setBanks(res.data.sort((a, b) => a.name.trim().localeCompare(b.name.trim())));
+      } else {
+        setBanksError(res.error?.message ?? 'Failed to fetch banks');
+      }
+    });
+  }, []);
+
+  const handleBankSelect = (code: string) => {
+    setBankCode(code);
+    const bank = banks.find((b) => b.code === code);
+    handleInputChange('bankName', bank?.name.trim() ?? '');
+    setAccountLookupError('');
+    setShowBankPicker(false);
+  };
+
+  const handleAccountNumberChange = async (value: string) => {
+    handleInputChange('bankAccountNumber', value);
+    setAccountLookupError('');
+    if (value.length === 10 && bankCode) {
+      setIsLookingUpAccount(true);
+      try {
+        const res = await rampService.lookupAccount({
+          accountNumber: value,
+          bankCode,
+        });
+        if (res.success && res.data) {
+          const fetchedName = res.data.accountName;
+          if (fetchedName && fetchedName !== formData.fullName) {
+            handleInputChange('fullName', fetchedName);
+          }
+        } else {
+          setAccountLookupError(res.error?.message ?? 'Account not found.');
+        }
+      } catch {
+        setAccountLookupError('Could not verify account. Please check the details.');
+      } finally {
+        setIsLookingUpAccount(false);
+      }
+    }
+  };
 
   useEffect(() => {
     const loadUserData = async () => {
       try {
         if (state.isLoading) return;
         if (state.user) {
+          const linked = state.user.linked_account;
           setFormData({
             fullName: state.user.full_name || '',
             depositAddress: state.user.wallet_address || '',
@@ -72,7 +140,11 @@ export const ProfileScreen: React.FC = () => {
             country: state.user.country || '',
             state: state.user.state || '',
             is_totp_enabled: state.user.is_totp_enabled || false,
+            bankName: linked?.bank_name || '',
+            bankAccountNumber: linked?.account_number || '',
           });
+          setBankCode(linked?.bank_code || '');
+          setLinkedAccount(linked || null);
         } else if (state.isAuthenticated) {
           await refreshUser();
         }
@@ -102,6 +174,14 @@ export const ProfileScreen: React.FC = () => {
         country: formData.country,
         state: formData.state,
         fiat_type: formData.preferredCurrency,
+        linked_account:
+          formData.bankAccountNumber && bankCode
+            ? {
+                account_number: formData.bankAccountNumber,
+                bank_code: bankCode,
+                bank_name: formData.bankName,
+              }
+            : null,
       });
       if (response.success) {
         setShowSuccessDrawer(true);
@@ -274,7 +354,7 @@ export const ProfileScreen: React.FC = () => {
             placeholderTextColor="#6b7280"
           />
 
-          <Text style={styles.label}>Deposit Address</Text>
+          {/* <Text style={styles.label}>Deposit Address</Text>
           <View style={styles.addressRow}>
             <TextInput
               style={[styles.input, styles.inputReadOnly, styles.addressInput]}
@@ -289,7 +369,7 @@ export const ProfileScreen: React.FC = () => {
                 <Copy size={18} color="#636363" />
               )}
             </TouchableOpacity>
-          </View>
+          </View> */}
 
           <Text style={styles.label}>Preferred Currency</Text>
           <TouchableOpacity
@@ -323,11 +403,113 @@ export const ProfileScreen: React.FC = () => {
             </View>
           )}
 
+          {/* Linked Account */}
+          <TouchableOpacity
+            style={styles.linkedAccountHeader}
+            onPress={() => setShowLinkedAccount(!showLinkedAccount)}
+          >
+            <Text style={styles.label}>Linked Account</Text>
+            <ChevronDown
+              size={18}
+              color="#9ca3af"
+              style={{ transform: [{ rotate: showLinkedAccount ? '180deg' : '0deg' }] }}
+            />
+          </TouchableOpacity>
+
+          {showLinkedAccount && (
+            <View style={styles.linkedAccountSection}>
+              {banksError ? (
+                <Text style={styles.errorText}>{banksError}</Text>
+              ) : (
+                <>
+                  <Text style={styles.inputLabel}>Bank</Text>
+                  <TouchableOpacity
+                    style={styles.select}
+                    onPress={() => setShowBankPicker(true)}
+                  >
+                    <Text style={[styles.selectText, !bankCode && styles.placeholderText]}>
+                      {bankCode
+                        ? banks.find((b) => b.code === bankCode)?.name.trim() || 'Select bank'
+                        : 'Select bank'}
+                    </Text>
+                    <ChevronDown size={18} color="#9ca3af" />
+                  </TouchableOpacity>
+
+                  {showBankPicker && (
+                    <View style={styles.pickerOptions}>
+                      <ScrollView style={{ maxHeight: 200 }}>
+                        {banks.map((b) => (
+                          <TouchableOpacity
+                            key={b.code}
+                            style={styles.pickerOption}
+                            onPress={() => handleBankSelect(b.code)}
+                          >
+                            <Text style={styles.pickerOptionText}>{b.name.trim()}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  )}
+
+                  <Text style={styles.inputLabel}>Account Number</Text>
+                  <View style={styles.accountNumberRow}>
+                    <TextInput
+                      style={[styles.input, { flex: 1 }]}
+                      value={formData.bankAccountNumber}
+                      onChangeText={handleAccountNumberChange}
+                      placeholder="Account number"
+                      placeholderTextColor="#6b7280"
+                      keyboardType="number-pad"
+                      maxLength={10}
+                    />
+                    {isLookingUpAccount && (
+                      <ActivityIndicator
+                        size="small"
+                        color={COLORS.accent}
+                        style={styles.lookupSpinner}
+                      />
+                    )}
+                  </View>
+                  {accountLookupError ? (
+                    <Text style={styles.errorText}>{accountLookupError}</Text>
+                  ) : null}
+                </>
+              )}
+            </View>
+          )}
+
           {!formData.is_totp_enabled && (
             <Text style={styles.totpLink}>
               2 factor authentication is not setup. Setup 2FA from your account settings to make
               your account more secure.
             </Text>
+          )}
+
+          {isBiometricAvailable && (
+            <View style={styles.biometricSection}>
+              <View style={styles.biometricInfo}>
+                <Text style={styles.biometricLabel}>
+                  {Platform.OS === 'ios' ? 'Face ID' : 'Fingerprint'} Login
+                </Text>
+                <Text style={styles.biometricDescription}>
+                  Use {Platform.OS === 'ios' ? 'Face ID' : 'fingerprint'} to sign in without entering your password
+                </Text>
+              </View>
+              <Switch
+                value={isBiometricEnabled}
+                onValueChange={async (value) => {
+                  if (value) {
+                    if (state.user?.email && state.session?.refresh_token) {
+                      await enableBiometric(state.user.email, state.session.refresh_token);
+                    }
+                  } else {
+                    await disableBiometric();
+                  }
+                }}
+                trackColor={{ false: '#3a3a3a', true: COLORS.accent }}
+                thumbColor="#ffffff"
+              />
+            </View>
           )}
         </View>
 
@@ -399,8 +581,8 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   exportBtn: {
-    width: 40,
-    height: 40,
+    width: 34,
+    height: 34,
     borderRadius: 20,
     backgroundColor: '#2a2a2a',
     justifyContent: 'center',
@@ -508,7 +690,7 @@ const styles = StyleSheet.create({
   saveBtn: {
     backgroundColor: COLORS.accent,
     borderRadius: 12,
-    paddingVertical: 16,
+    paddingVertical: 14,
     alignItems: 'center',
     marginBottom: 24,
   },
@@ -524,4 +706,57 @@ const styles = StyleSheet.create({
     borderTopColor: '#2a2a2a',
   },
   signOutText: { color: '#ef4444', fontSize: 16, fontWeight: '500' },
+  biometricSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 24,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#2a2a2a',
+  },
+  biometricInfo: {
+    flex: 1,
+    marginRight: 16,
+  },
+  biometricLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: COLORS.text,
+    marginBottom: 4,
+  },
+  biometricDescription: {
+    fontSize: 12,
+    color: '#9ca3af',
+  },
+  linkedAccountHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 16,
+  },
+  linkedAccountSection: {
+    marginTop: 12,
+  },
+  inputLabel: {
+    fontSize: 12,
+    color: '#9ca3af',
+    marginBottom: 6,
+    marginTop: 8,
+  },
+  errorText: {
+    fontSize: 12,
+    color: '#f87171',
+    marginTop: 4,
+  },
+  placeholderText: {
+    color: '#6b7280',
+  },
+  accountNumberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  lookupSpinner: {
+    marginLeft: 8,
+  },
 });

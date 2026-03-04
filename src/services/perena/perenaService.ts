@@ -1,5 +1,5 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { env } from '../../config/env';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { env } from "../../config/env";
 
 export interface MintRequest {
   walletId: string;
@@ -13,17 +13,19 @@ export interface BurnRequest {
   usdStarAmount: number;
 }
 
-const getToken = async () => AsyncStorage.getItem('auth_token');
+const getToken = async () => AsyncStorage.getItem("auth_token");
 
 export const perenaService = {
-  async mint(request: MintRequest): Promise<{ success: boolean; data?: { hash: string }; error?: string }> {
+  async mint(
+    request: MintRequest,
+  ): Promise<{ success: boolean; data?: { hash: string }; error?: string }> {
     const token = await getToken();
-    if (!token) return { success: false, error: 'Authentication required' };
+    if (!token) return { success: false, error: "Authentication required" };
     try {
       const res = await fetch(`${env.API_BASE_URL}/perena/mint`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(request),
@@ -36,7 +38,7 @@ export const perenaService = {
         error: json?.error ?? json?.message,
       };
     } catch (e) {
-      return { success: false, error: 'Failed to vest' };
+      return { success: false, error: "Failed to vest" };
     }
   },
 
@@ -46,12 +48,12 @@ export const perenaService = {
     error?: string;
   }> {
     const token = await getToken();
-    if (!token) return { success: false, error: 'Authentication required' };
+    if (!token) return { success: false, error: "Authentication required" };
     try {
       const res = await fetch(`${env.API_BASE_URL}/perena/portfolio`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(request),
@@ -70,18 +72,20 @@ export const perenaService = {
         error: json?.error ?? json?.message,
       };
     } catch (e) {
-      return { success: false, error: 'Failed to fetch portfolio' };
+      return { success: false, error: "Failed to fetch portfolio" };
     }
   },
 
-  async burn(request: BurnRequest): Promise<{ success: boolean; data?: { hash: string }; error?: string }> {
+  async burn(
+    request: BurnRequest,
+  ): Promise<{ success: boolean; data?: { hash: string }; error?: string }> {
     const token = await getToken();
-    if (!token) return { success: false, error: 'Authentication required' };
+    if (!token) return { success: false, error: "Authentication required" };
     try {
       const res = await fetch(`${env.API_BASE_URL}/perena/burn`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(request),
@@ -94,7 +98,45 @@ export const perenaService = {
         error: json?.error ?? json?.message,
       };
     } catch (e) {
-      return { success: false, error: 'Failed to withdraw' };
+      return { success: false, error: "Failed to withdraw" };
+    }
+  },
+
+  async getWeeklyYield(walletAddress: string): Promise<{
+    success: boolean;
+    data?: { yieldAmount: number };
+    error?: string;
+  }> {
+    const token = await getToken();
+    if (!token) return { success: false, error: "Authentication required" };
+    try {
+      const res = await fetch(
+        `${env.API_BASE_URL}/perena/yield/weekly/${walletAddress}`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      const json = await res.json();
+      const data = json?.data ?? json;
+      return {
+        success: res.ok,
+        data: {
+          yieldAmount:
+            typeof data === "number"
+              ? data
+              : (data?.yieldAmount ?? data?.weeklyUsdYield ?? data?.yield ?? 0),
+        },
+      };
+    } catch (e) {
+      return {
+        success: false,
+        data: { yieldAmount: 0 },
+        error: "Failed to fetch weekly yield",
+      };
     }
   },
 };

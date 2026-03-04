@@ -231,8 +231,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 16,
   },
-  headerBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: '500', color: COLORS.text },
+  headerBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   helpBtn: {
     width: 40,
     height: 40,

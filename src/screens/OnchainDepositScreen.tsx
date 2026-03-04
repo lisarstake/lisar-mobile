@@ -8,6 +8,7 @@ import {
   Alert,
   Image,
 } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { ChevronLeft, Copy, Check, CircleQuestionMark } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -79,14 +80,15 @@ export const OnchainDepositScreen: React.FC = () => {
     : 'No address';
 
   const tokenImageUri = isStables
-    ? `${env.WEB_APP_URL}/usdc.svg`
-    : `${env.WEB_APP_URL}/livepeer.webp`;
+    ? require('../../assets/usdc.svg')
+    : require('../../assets/livepeer.webp');
 
+    
   return (
     <View style={styles.container}>
-      {/* Header - match web: px-6 py-8 */}
+      {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
           <ChevronLeft size={24} color={COLORS.accent} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Deposit Address</Text>
@@ -95,37 +97,46 @@ export const OnchainDepositScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Main content - centered like web: flex-1 flex flex-col items-center justify-center */}
+      {/* Main content */}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.centerBlock}>
-          {/* Token row: image then name - match web gap-2 mb-3 */}
+        
           <View style={styles.tokenRow}>
             <Image
-              source={{ uri: tokenImageUri }}
+              source={tokenImageUri}
               style={styles.tokenIcon}
               resizeMode="contain"
             />
             <Text style={styles.tokenName}>{tokenName}</Text>
           </View>
 
-          {/* QR - match web: bg-white rounded-xl p-2, inner w-48 h-48 (192) */}
+          {/* QR */}
           <View style={styles.qrWrapper}>
             <View style={styles.qrInner}>
-              <Ionicons name="qr-code-outline" size={120} color="#4b5563" />
+              {fullWalletAddress ? (
+                <QRCode
+                  value={fullWalletAddress}
+                  size={160}
+                  color="#ffffff"
+                  backgroundColor="#1a1a1a"
+                />
+              ) : (
+                <Ionicons name="qr-code-outline" size={120} color="#4b5563" />
+              )}
             </View>
           </View>
 
-          {/* Wallet address - centered */}
+          {/* Wallet address */}
           <Text style={styles.addressText}>{displayAddress}</Text>
 
-          {/* Network - centered */}
+          {/* Network */}
           <Text style={styles.networkText}>Network: {networkName}</Text>
 
-          {/* Warning - match web */}
+          {/* Warning */}
           <View style={styles.warningBox}>
             <Text style={styles.warningText}>
               Scan the QR code or copy the address to deposit. Always ensure you are depositing the correct token and network.
@@ -134,7 +145,7 @@ export const OnchainDepositScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {/* Copy section - divider then button like web */}
+      {/* Copy section */}
       <View style={styles.footer}>
         <TouchableOpacity
           style={[styles.copyBtn, !fullWalletAddress && styles.copyBtnDisabled]}
@@ -168,14 +179,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingBottom: 32,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
-  backBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: '500', color: COLORS.text },
+  headerBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   helpBtn: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: 20,
     backgroundColor: '#2a2a2a',
     alignItems: 'center',
@@ -197,7 +208,7 @@ const styles = StyleSheet.create({
   tokenRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
     marginBottom: 12,
   },
   tokenIcon: { width: 24, height: 24 },
@@ -235,7 +246,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(234, 179, 8, 0.2)',
     borderRadius: 12,
     padding: 16,
-    maxWidth: 320,
     alignSelf: 'center',
   },
   warningText: { color: '#eab308', fontSize: 12, textAlign: 'center' },
@@ -243,7 +253,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 40,
-    borderTopWidth: 1,
     borderTopColor: '#2a2a2a',
   },
   copyBtn: {

@@ -6,6 +6,7 @@ import {
   ProfileScreen,
   CampaignScreen,
   NotificationsScreen,
+  TransactionHistoryScreen,
   WalletDetailScreen,
   TransactionDetailScreen,
   DepositScreen,
@@ -60,6 +61,7 @@ export const HomeStack: React.FC = () => (
     <Stack.Screen name="PortfolioPositions" component={PortfolioPositionsScreen} />
     <Stack.Screen name="Withdraw" component={WithdrawScreen} />
     <Stack.Screen name="Notifications" component={NotificationsScreen} />
+    <Stack.Screen name="TransactionHistory" component={TransactionHistoryScreen} />
     <Stack.Screen name="Profile" component={ProfileScreen} />
     <Stack.Screen name="Campaign" component={CampaignScreen} />
   </Stack.Navigator>
@@ -73,6 +75,7 @@ export const InterestStack: React.FC = () => (
     <Stack.Screen name="InterestScreen" component={InterestScreen} />
     <Stack.Screen name="Profile" component={ProfileScreen} />
     <Stack.Screen name="Notifications" component={NotificationsScreen} />
+    <Stack.Screen name="TransactionHistory" component={TransactionHistoryScreen} />
   </Stack.Navigator>
 );
 
@@ -85,6 +88,7 @@ export const LearnStack: React.FC = () => (
     <Stack.Screen name="LearnDetail" component={LearnDetailScreen} />
     <Stack.Screen name="Profile" component={ProfileScreen} />
     <Stack.Screen name="Notifications" component={NotificationsScreen} />
+    <Stack.Screen name="TransactionHistory" component={TransactionHistoryScreen} />
   </Stack.Navigator>
 );
 
@@ -97,5 +101,6 @@ export const EarnStack: React.FC = () => (
     <Stack.Screen name="Campaign" component={CampaignScreen} />
     <Stack.Screen name="Profile" component={ProfileScreen} />
     <Stack.Screen name="Notifications" component={NotificationsScreen} />
+    <Stack.Screen name="TransactionHistory" component={TransactionHistoryScreen} />
   </Stack.Navigator>
 );

@@ -9,7 +9,7 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
-import { env } from '../config/env';
+import { walletService } from '../services/wallet/walletService';
 
 interface WalletContextType {
   stablesBalance: number | null;
@@ -63,58 +63,54 @@ export const WalletProvider: React.FC<{ children: ReactNode }> = ({
     const token = await getAuthToken();
     if (!token) return;
 
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    };
-    const base = env.API_BASE_URL;
-
     const loadStables = async () => {
       if (stablesLoadingRef.current) return;
       stablesLoadingRef.current = true;
       setStablesLoading(true);
       try {
-        const [solRes, ethRes] = await Promise.allSettled([
-          fetch(`${base}/wallet/primary/solana`, { headers }),
-          fetch(`${base}/wallet/primary/ethereum`, { headers }),
+        const [solWalletResult, ethWalletResult] = await Promise.allSettled([
+          walletService.getPrimaryWallet('solana'),
+          walletService.getPrimaryWallet('ethereum'),
         ]);
 
         let solStableBalance = 0;
         let evmStableBalance = 0;
 
-        if (solRes.status === 'fulfilled' && solRes.value.ok) {
-          const solData = await solRes.value.json();
-          const solWallet = solData?.wallet ?? solData?.data?.wallet;
-          const solAddress = solWallet?.wallet_address;
-          if (solAddress) {
-            const balanceRes = await fetch(
-              `${base}/wallet/solana/balance?address=${encodeURIComponent(solAddress)}&token=ALL`,
-              { headers }
-            );
-            if (balanceRes.ok) {
-              const balData = await balanceRes.json();
-              const balances = balData?.balances ?? balData?.data?.balances ?? {};
-              const usdc = balances.usdc ? parseFloat(balances.usdc.balance || '0') : 0;
-              const usdt = balances.usdt ? parseFloat(balances.usdt.balance || '0') : 0;
-              const usdStar = balances['usd*'] ? parseFloat(balances['usd*'].balance || '0') : 0;
-              solStableBalance = usdc + usdt + usdStar;
-            }
+        if (
+          solWalletResult.status === 'fulfilled' &&
+          solWalletResult.value.success &&
+          solWalletResult.value.wallet
+        ) {
+          const solWallet = solWalletResult.value.wallet;
+          const balanceResp = await walletService.getSolanaBalance(
+            solWallet.wallet_address
+          );
+          if (balanceResp.success && balanceResp.balances) {
+            const { usdc, usdt, ['usd*']: usdStar } = balanceResp.balances;
+            const solUsdc = usdc ? parseFloat(usdc.balance || '0') : 0;
+            const solUsdt = usdt ? parseFloat(usdt.balance || '0') : 0;
+            const solUsdStar = usdStar ? parseFloat(usdStar.balance || '0') : 0;
+            solStableBalance = solUsdc + solUsdt + solUsdStar;
           }
         }
 
-        if (ethRes.status === 'fulfilled' && ethRes.value.ok) {
-          const ethData = await ethRes.value.json();
-          const ethWallet = ethData?.wallet ?? ethData?.data?.wallet;
-          const ethAddress = ethWallet?.wallet_address;
-          if (ethAddress) {
-            const [usdcRes, usdtRes] = await Promise.all([
-              fetch(`${base}/wallet/balance?walletAddress=${encodeURIComponent(ethAddress)}&token=USDC&chainId=1`, { headers }),
-              fetch(`${base}/wallet/balance?walletAddress=${encodeURIComponent(ethAddress)}&token=USDT&chainId=1`, { headers }),
-            ]);
-            const ethUsdc = usdcRes.ok ? parseFloat((await usdcRes.json())?.balance ?? '0') : 0;
-            const ethUsdt = usdtRes.ok ? parseFloat((await usdtRes.json())?.balance ?? '0') : 0;
-            evmStableBalance = ethUsdc + ethUsdt;
-          }
+        if (
+          ethWalletResult.status === 'fulfilled' &&
+          ethWalletResult.value.success &&
+          ethWalletResult.value.wallet
+        ) {
+          const ethWallet = ethWalletResult.value.wallet;
+          const [usdcResp, usdtResp] = await Promise.all([
+            walletService.getBalance(ethWallet.wallet_address, 'USDC', 1),
+            walletService.getBalance(ethWallet.wallet_address, 'USDT', 1),
+          ]);
+          const ethUsdc = usdcResp.success
+            ? parseFloat(usdcResp.balance || '0')
+            : 0;
+          const ethUsdt = usdtResp.success
+            ? parseFloat(usdtResp.balance || '0')
+            : 0;
+          evmStableBalance = ethUsdc + ethUsdt;
         }
 
         setStablesBalance(solStableBalance + evmStableBalance);
@@ -131,26 +127,19 @@ export const WalletProvider: React.FC<{ children: ReactNode }> = ({
       highyieldLoadingRef.current = true;
       setHighyieldLoading(true);
       try {
-        const ethRes = await fetch(`${base}/wallet/primary/ethereum`, { headers });
-        if (!ethRes.ok) {
+        const walletResp = await walletService.getPrimaryWallet('ethereum');
+        if (!walletResp.success || !walletResp.wallet) {
           setHighyieldBalance(0);
+          setBalanceLpt(0);
           return;
         }
-        const ethData = await ethRes.json();
-        const ethWallet = ethData?.wallet ?? ethData?.data?.wallet;
-        const ethAddress = ethWallet?.wallet_address;
-        if (!ethAddress) {
-          setHighyieldBalance(0);
-          return;
-        }
-        const lptRes = await fetch(
-          `${base}/wallet/balance?walletAddress=${encodeURIComponent(ethAddress)}&token=LPT&chainId=42161`,
-          { headers }
+        const lptResp = await walletService.getBalance(
+          walletResp.wallet.wallet_address,
+          'LPT',
+          42161
         );
-        if (lptRes.ok) {
-          const lptData = await lptRes.json();
-          const bal = lptData?.balance ?? lptData?.data?.balance ?? '0';
-          const num = parseFloat(String(bal)) || 0;
+        if (lptResp.success) {
+          const num = parseFloat(lptResp.balance || '0') || 0;
           setHighyieldBalance(num);
           setBalanceLpt(num);
         } else {
@@ -167,16 +156,19 @@ export const WalletProvider: React.FC<{ children: ReactNode }> = ({
     };
 
     const loadUsdc = async () => {
+      if (!state.user?.wallet_address) {
+        setUsdcBalance(0);
+        return;
+      }
       setUsdcLoading(true);
       try {
-        const usdcRes = await fetch(
-          `${base}/wallet/balance?walletAddress=${encodeURIComponent(state.user!.wallet_address)}&token=USDC&chainId=1`,
-          { headers }
+        const usdcResp = await walletService.getBalance(
+          state.user.wallet_address,
+          'USDC',
+          1
         );
-        if (usdcRes.ok) {
-          const data = await usdcRes.json();
-          const bal = data?.balance ?? data?.data?.balance ?? '0';
-          setUsdcBalance(parseFloat(String(bal)) || 0);
+        if (usdcResp.success) {
+          setUsdcBalance(parseFloat(usdcResp.balance || '0') || 0);
         } else {
           setUsdcBalance(0);
         }

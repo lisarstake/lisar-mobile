@@ -1,6 +1,6 @@
-import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Pressable } from 'react-native';
+import { useOverlay } from '../../contexts/OverlayContext';
 import { COLORS } from '../../theme/colors';
 
 interface HelpDrawerProps {
@@ -16,14 +16,12 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = ({
   title,
   content,
 }) => {
-  return (
-    <Modal visible={isOpen} transparent animationType="slide">
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <View style={styles.content} onStartShouldSetResponder={() => true}>
+  const { showDrawer, hideDrawer } = useOverlay();
+
+  useEffect(() => {
+    if (isOpen) {
+      showDrawer(
+        <Pressable onPress={(e) => e.stopPropagation()}>
           <View style={styles.handle} />
           <Text style={styles.title}>{title}</Text>
           <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -33,29 +31,26 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = ({
               </Text>
             ))}
           </ScrollView>
-          <TouchableOpacity style={styles.button} onPress={onClose}>
+          <TouchableOpacity
+            style={styles.button}
+            onPress={() => {
+              onClose();
+              hideDrawer();
+            }}
+          >
             <Text style={styles.buttonText}>Got it</Text>
           </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
-    </Modal>
-  );
+        </Pressable>,
+        { onClose }
+      );
+      return () => hideDrawer();
+    }
+  }, [isOpen, title, content, onClose, showDrawer, hideDrawer]);
+
+  return null;
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
-  content: {
-    backgroundColor: '#1a1a1a',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    paddingBottom: 40,
-    maxHeight: '80%',
-  },
   handle: {
     width: 40,
     height: 4,

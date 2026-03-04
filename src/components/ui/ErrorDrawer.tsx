@@ -1,6 +1,7 @@
-import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useOverlay } from '../../contexts/OverlayContext';
 import { COLORS } from '../../theme/colors';
 
 interface ErrorDrawerProps {
@@ -22,10 +23,13 @@ export const ErrorDrawer: React.FC<ErrorDrawerProps> = ({
   onRetry,
   retryText = 'Try Again',
 }) => {
-  return (
-    <Modal visible={isOpen} transparent animationType="fade">
-      <View style={styles.overlay}>
-        <View style={styles.content}>
+  const { showDrawer, hideDrawer } = useOverlay();
+
+  useEffect(() => {
+    if (isOpen) {
+      showDrawer(
+        <Pressable onPress={(e) => e.stopPropagation()}>
+          <View style={styles.handle} />
           <View style={styles.iconWrap}>
             <Ionicons name="alert-circle" size={48} color="#f97316" />
           </View>
@@ -34,34 +38,44 @@ export const ErrorDrawer: React.FC<ErrorDrawerProps> = ({
           {details ? <Text style={styles.details}>{details}</Text> : null}
           <View style={styles.buttons}>
             {onRetry && (
-              <TouchableOpacity style={styles.retryButton} onPress={onRetry}>
+              <TouchableOpacity
+                style={styles.retryButton}
+                onPress={() => {
+                  onRetry();
+                  hideDrawer();
+                }}
+              >
                 <Text style={styles.retryButtonText}>{retryText}</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={() => {
+                onClose();
+                hideDrawer();
+              }}
+            >
               <Text style={styles.closeButtonText}>Close</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      </View>
-    </Modal>
-  );
+        </Pressable>,
+        { onClose }
+      );
+      return () => hideDrawer();
+    }
+  }, [isOpen, title, message, details, onRetry, retryText, onClose, showDrawer, hideDrawer]);
+
+  return null;
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  content: {
-    backgroundColor: '#1a1a1a',
-    borderRadius: 16,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#2a2a2a',
-    alignItems: 'center',
+  handle: {
+    width: 40,
+    height: 4,
+    backgroundColor: '#4b5563',
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   iconWrap: {
     width: 64,
@@ -70,6 +84,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(249, 115, 22, 0.15)',
     justifyContent: 'center',
     alignItems: 'center',
+    alignSelf: 'center',
     marginBottom: 16,
   },
   title: {

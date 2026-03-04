@@ -1,8 +1,9 @@
 /**
- * Share Drawer - share validator via Twitter / X and WhatsApp
+ * Share Drawer - share validator via Twitter / X and WhatsApp (bottom sheet)
  */
-import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Linking } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Linking, Pressable } from 'react-native';
+import { useOverlay } from '../../contexts/OverlayContext';
 import { COLORS } from '../../theme/colors';
 import { env } from '../../config/env';
 
@@ -19,6 +20,7 @@ export const ShareDrawer: React.FC<ShareDrawerProps> = ({
   validatorName,
   validatorId,
 }) => {
+  const { showDrawer, hideDrawer } = useOverlay();
   const shareUrl = `${env.WEB_APP_URL}/validator-details/${validatorId}`;
   const shareText = `Check out ${validatorName} on Lisar. You can earn rewards by staking here.`;
 
@@ -32,14 +34,10 @@ export const ShareDrawer: React.FC<ShareDrawerProps> = ({
     Linking.openURL(whatsappUrl);
   };
 
-  return (
-    <Modal visible={isOpen} transparent animationType="slide">
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <View style={styles.content} onStartShouldSetResponder={() => true}>
+  useEffect(() => {
+    if (isOpen) {
+      showDrawer(
+        <Pressable onPress={(e) => e.stopPropagation()}>
           <View style={styles.handle} />
           <Text style={styles.title}>Share {validatorName}</Text>
           <Text style={styles.description}>Share this validator with your friends</Text>
@@ -51,35 +49,33 @@ export const ShareDrawer: React.FC<ShareDrawerProps> = ({
               <Text style={styles.shareBtnLabel}>WhatsApp</Text>
             </TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+          <TouchableOpacity
+            style={styles.closeBtn}
+            onPress={() => {
+              onClose();
+              hideDrawer();
+            }}
+          >
             <Text style={styles.closeBtnText}>Close</Text>
           </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
-    </Modal>
-  );
+        </Pressable>,
+        { onClose }
+      );
+      return () => hideDrawer();
+    }
+  }, [isOpen, validatorName, validatorId, onClose, showDrawer, hideDrawer]);
+
+  return null;
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
-  content: {
-    backgroundColor: '#1a1a1a',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    paddingBottom: 40,
-  },
   handle: {
     width: 40,
     height: 4,
     backgroundColor: '#4b5563',
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 20,
+    marginBottom: 14,
   },
   title: {
     fontSize: 20,

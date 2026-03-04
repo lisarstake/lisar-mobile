@@ -79,12 +79,8 @@ export const EarnScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
+      {/* Sticky Header */}
+      <View style={[styles.stickyHeader, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <View>
             <Text style={styles.title}>Earn on Lisar</Text>
@@ -99,7 +95,13 @@ export const EarnScreen: React.FC = () => {
             <CircleQuestionMark size={16} color="#86B3F7" />
           </TouchableOpacity>
         </View>
+      </View>
 
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Earn Cards */}
         <View style={styles.cardsContainer}>
           {earnCards.map((card) => {
@@ -241,6 +243,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.screenBg,
+  },
+  stickyHeader: {
+    backgroundColor: COLORS.screenBg,
+    paddingHorizontal: 24,
+    zIndex: 100,
   },
   scrollView: { flex: 1 },
   scrollContent: {

@@ -10,6 +10,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
+import { EarningsBreakdownDrawer } from '../components/general/EarningsBreakdownDrawer';
 import Highyield3Svg from '../../assets/highyield-3.svg';
 import Highyield1Svg from '../../assets/highyield-1.svg';
 import {
@@ -65,6 +66,7 @@ export const WalletDetailScreen: React.FC = () => {
   const carouselRef = useRef<ScrollView>(null);
   const [carouselIndex, setCarouselIndex] = useState(carouselIndexFromRoute);
   const [isCurrencyRotating, setIsCurrencyRotating] = useState(false);
+  const [showEarningsDrawer, setShowEarningsDrawer] = useState(false);
   const scrollEndTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { showDrawer, hideDrawer } = useOverlay();
 
@@ -183,20 +185,13 @@ export const WalletDetailScreen: React.FC = () => {
     });
 
   const handleViewAllTransactions = () => {
-    navigation.navigate('Notifications', { initialTab: 'history' });
+    navigation.navigate('TransactionHistory');
   };
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={refreshControl}
-        onScroll={onScrollForRefresh}
-        scrollEventThrottle={16}
-      >
-        {/* Header  */}
+      {/* Sticky Header */}
+      <View style={[styles.stickyHeader, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <ChevronLeft size={24} color={COLORS.accent} />
@@ -231,7 +226,16 @@ export const WalletDetailScreen: React.FC = () => {
             <CircleQuestionMark size={16} color="#86B3F7" />
           </TouchableOpacity>
         </View>
+      </View>
 
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
+        onScroll={onScrollForRefresh}
+        scrollEventThrottle={16}
+      >
         {/* Wallet Card Carousel */}
         <View style={styles.carouselWrap}>
           <ScrollView
@@ -343,8 +347,12 @@ export const WalletDetailScreen: React.FC = () => {
                       )}
                     </View>
 
-                    <View style={styles.interestBlock}>
-                      <Text style={styles.interestLabel}>Interest earned</Text>
+                    <TouchableOpacity
+                      style={styles.interestBlock}
+                      onPress={() => setShowEarningsDrawer(true)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.interestLabel}>Interest earned this week</Text>
                       <Text style={styles.interestValue}>
                         {displayFiatSymbol}
                         {displayInterest.toLocaleString(undefined, {
@@ -353,7 +361,7 @@ export const WalletDetailScreen: React.FC = () => {
                         })}
                         <Text style={styles.interestApy}> at ({card.apyPercent}% p.a)</Text>
                       </Text>
-                    </View>
+                    </TouchableOpacity>
 
                     {isSavings ? (
                       <View style={styles.cardImageWrap}>
@@ -491,6 +499,25 @@ export const WalletDetailScreen: React.FC = () => {
           )}
         </View>
       </ScrollView>
+
+      {/* Earnings Breakdown Drawer */}
+      <EarningsBreakdownDrawer
+        isOpen={showEarningsDrawer}
+        onClose={() => setShowEarningsDrawer(false)}
+        balance={
+          walletType === 'savings'
+            ? cardData[0]?.displayBalanceValue ?? 0
+            : cardData[1]?.displayBalanceValue ?? 0
+        }
+        apyPercent={
+          walletType === 'savings'
+            ? cardData[0]?.apyPercent ?? '0'
+            : cardData[1]?.apyPercent ?? '0'
+        }
+        displayCurrency={displayCurrency}
+        displayFiatSymbol={displayFiatSymbol}
+        cardType={walletType}
+      />
     </View>
   );
 };
@@ -499,6 +526,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.screenBg,
+  },
+  stickyHeader: {
+    backgroundColor: COLORS.screenBg,
+    paddingHorizontal: 24,
+    zIndex: 100,
   },
   header: {
     flexDirection: 'row',
@@ -510,7 +542,7 @@ const styles = StyleSheet.create({
 
   headerTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.text,
   },
   helpBtn: {
@@ -608,7 +640,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 6,
-   
+
   },
   interestLabel: {
     fontSize: 10,

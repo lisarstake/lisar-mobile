@@ -12,6 +12,7 @@ import { useDelegation } from './DelegationContext';
 import { usePrices } from '../hooks/usePrices';
 import { useStablesApy } from '../hooks/useStablesApy';
 import { usePerenaPortfolio } from '../hooks/usePerenaPortfolio';
+import { usePerenaWeeklyYield } from '../hooks/usePerenaWeeklyYield';
 import { useAuth } from './AuthContext';
 
 export interface WalletCardData {
@@ -54,6 +55,7 @@ export const WalletCardProvider: React.FC<{ children: ReactNode }> = ({ children
   const { prices } = usePrices();
   const { perena: perenaApy, growth: growthApy, isLoading: apyLoading } = useStablesApy();
   const { data: perenaPortfolio } = usePerenaPortfolio(state.user?.wallet_address ?? null);
+  const { data: perenaWeeklyYield, isLoading: weeklyYieldLoading } = usePerenaWeeklyYield(state.user?.wallet_address ?? null);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_CURRENCY).then((saved) => {
@@ -83,12 +85,10 @@ export const WalletCardProvider: React.FC<{ children: ReactNode }> = ({ children
 
   const savingsBalance = stablesBalance ?? 0;
   const stakingBalance = useMemo(() => {
-    const unstakedLpt = highyieldBalance ?? 0;
-    const stakedLpt = delegatorStakeProfile
+    return delegatorStakeProfile
       ? parseFloat(delegatorStakeProfile.currentStake || '0')
       : 0;
-    return unstakedLpt + stakedLpt;
-  }, [highyieldBalance, delegatorStakeProfile]);
+  }, [delegatorStakeProfile]);
 
   const cardData = useMemo<WalletCardData[]>(() => {
     const savingsDisplayValue =
@@ -96,8 +96,9 @@ export const WalletCardProvider: React.FC<{ children: ReactNode }> = ({ children
         ? savingsBalance * (prices.ngn || 0)
         : savingsBalance;
     const savingsInterestUsd =
+      perenaWeeklyYield?.yieldAmount ??
       perenaPortfolio?.earnings ??
-      savingsBalance * (perenaApy ?? 0.14) * (2 / 365);
+      savingsBalance * (perenaApy ?? 0.14) * (7 / 365);
     const savingsInterestNgn = savingsInterestUsd * (prices.ngn || 0);
 
     const stakingUsdValue = stakingBalance * (prices.lpt || 0);
@@ -106,7 +107,7 @@ export const WalletCardProvider: React.FC<{ children: ReactNode }> = ({ children
         ? stakingUsdValue * (prices.ngn || 0)
         : stakingUsdValue;
     const stakingInterestUsd =
-      stakingUsdValue * (growthApy ?? 0.6) * (2 / 365);
+      stakingUsdValue * (growthApy ?? 0.6) * (7 / 365);
     const stakingInterestNgn = stakingInterestUsd * (prices.ngn || 0);
 
     return [
@@ -144,10 +145,12 @@ export const WalletCardProvider: React.FC<{ children: ReactNode }> = ({ children
     perenaApy,
     growthApy,
     perenaPortfolio?.earnings,
+    perenaWeeklyYield?.yieldAmount,
     apyLoading,
     stablesLoading,
     highyieldLoading,
     delegationLoading,
+    weeklyYieldLoading,
   ]);
 
   const displayFiatSymbol = displayCurrency === 'NGN' ? '₦' : '$';

@@ -11,6 +11,7 @@ import {
   Linking,
 } from 'react-native';
 import { ChevronLeft, CircleQuestionMark, ChevronRight, CreditCard, ScanQrCode } from 'lucide-react-native';
+import { RampDrawer, RampTransactionDetails } from '../components/general/RampDrawer';
 import Highyield1Svg from '../../assets/highyield-1.svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
@@ -48,6 +49,7 @@ export const DepositScreen: React.FC = () => {
   );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(null);
   const [showHelpDrawer, setShowHelpDrawer] = useState(false);
+  const [showFiatDrawer, setShowFiatDrawer] = useState(false);
 
   const isStables = walletType === 'savings';
   const tokenName = isStables ? 'USDC' : 'LPT';
@@ -73,20 +75,26 @@ export const DepositScreen: React.FC = () => {
 
   const handleProceed = () => {
     if (paymentMethod === 'fiat') {
-      const params = new URLSearchParams({
-        walletType,
-        ...(numericFiat > 0 && { presetFiatAmount: String(numericFiat) }),
-        ...(isStables && { provider: provider || 'perena' }),
-      });
-      const url = `${env.WEB_APP_URL}/deposit?${params.toString()}`;
-      Linking.openURL(url);
-      navigation.goBack();
+      setShowFiatDrawer(true);
     } else if (paymentMethod === 'onchain') {
       navigation.navigate('OnchainDeposit', {
         walletType,
         provider: isStables ? (provider || 'perena') : undefined,
       });
     }
+  };
+
+  const handleFiatConfirm = () => {
+    setShowFiatDrawer(false);
+    // After fiat flow is confirmed via the drawer, open the onramp partner
+    const params = new URLSearchParams({
+      walletType,
+      ...(numericFiat > 0 && { presetFiatAmount: String(numericFiat) }),
+      ...(isStables && { provider: provider || 'perena' }),
+    });
+    const url = `${env.WEB_APP_URL}/deposit?${params.toString()}`;
+    Linking.openURL(url);
+    navigation.goBack();
   };
 
   const isDisabled = !paymentMethod || !fiatAmount || numericFiat <= 0;
@@ -99,7 +107,7 @@ export const DepositScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
             <ChevronLeft size={24} color={COLORS.accent} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Deposit</Text>
@@ -242,6 +250,26 @@ export const DepositScreen: React.FC = () => {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* RampDrawer for fiat deposits */}
+      <RampDrawer
+        isOpen={showFiatDrawer}
+        onClose={() => setShowFiatDrawer(false)}
+        onConfirm={handleFiatConfirm}
+        details={{
+          type: 'buy',
+          tokenAmount: tokenEquivalent,
+          tokenName,
+          fiatAmount: numericFiat,
+          fiatSymbol: currencySymbol,
+          fiatCurrency: userCurrency,
+          exchangeRate: 0,
+          processingTime: '2-3mins',
+          cryptoAddress: state.user?.wallet_address || '',
+          customerEmail: state.user?.email || '',
+          customerName: state.user?.full_name || '',
+        }}
+      />
     </View>
   );
 };
@@ -255,8 +283,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 16,
   },
-  backBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: COLORS.text },
+  headerBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
   helpBtn: {
     width: 36,
     height: 36,

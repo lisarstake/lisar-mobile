@@ -13,6 +13,7 @@ import type {
   LoginResponse,
   ForgotPasswordRequest,
   ForgotPasswordResponse,
+  GoogleOAuthResponse,
   RefreshTokenRequest,
   RefreshTokenResponse,
   UpdateProfileRequest,
@@ -144,11 +145,86 @@ export class AuthService {
     });
   }
 
-  async initiateGoogleAuth(): Promise<AuthApiResponse<{ url: string }>> {
-    const response = await this.makeRequest<{ url: string }>('/auth/google', {
-      method: 'GET',
+  /**
+   * Initiate Google OAuth. For mobile, pass redirect_uri so the backend returns a URL
+   * that redirects back to the app (e.g. lisar://auth/callback).
+   */
+  async initiateGoogleAuth(
+    redirectUri?: string
+  ): Promise<AuthApiResponse<{ url: string }>> {
+    const url = redirectUri
+      ? `${this.baseUrl}/auth/google?redirect_uri=${encodeURIComponent(redirectUri)}`
+      : `${this.baseUrl}/auth/google`;
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      const apiUrl = data?.data?.url ?? data?.url;
+      if (!res.ok || !apiUrl) {
+        return {
+          success: false,
+          message: data?.message ?? 'Failed to get Google auth URL',
+          data: null as unknown as { url: string },
+          error: data?.error,
+        };
+      }
+      return { success: true, message: 'OK', data: { url: apiUrl } };
+    } catch (e) {
+      return {
+        success: false,
+        message: (e as Error)?.message ?? 'Failed to initiate Google OAuth',
+        data: null as unknown as { url: string },
+        error: (e as Error)?.message,
+      };
+    }
+  }
+
+  /**
+   * Exchange the redirect URL from Google OAuth (with tokens in hash or query)
+   * for a session. Same as web handleGoogleCallback but takes the redirect URL.
+   */
+  async handleGoogleCallbackFromRedirectUrl(
+    redirectUrl: string
+  ): Promise<AuthApiResponse<GoogleOAuthResponse>> {
+    let access_token: string | null = null;
+    let refresh_token: string | null = null;
+
+    try {
+      const parsed = new URL(redirectUrl);
+      const params = parsed.hash
+        ? new URLSearchParams(parsed.hash.substring(1))
+        : parsed.searchParams;
+      access_token = params.get('access_token');
+      refresh_token = params.get('refresh_token');
+    } catch {
+      return {
+        success: false,
+        message: 'Invalid redirect URL',
+        data: null as unknown as GoogleOAuthResponse,
+        error: 'Invalid URL',
+      };
+    }
+
+    if (!access_token) {
+      return {
+        success: false,
+        message: 'Missing access token in Google OAuth response',
+        data: null as unknown as GoogleOAuthResponse,
+        error: 'Missing access token',
+      };
+    }
+
+    const queryParams = new URLSearchParams({
+      code: access_token,
+      ...(refresh_token && { refresh_token }),
     });
-    return response;
+
+    return this.makeRequest<GoogleOAuthResponse>(
+      `/auth/google/callback?${queryParams.toString()}`,
+      { method: 'GET' }
+    );
   }
 
   async forgotPassword(

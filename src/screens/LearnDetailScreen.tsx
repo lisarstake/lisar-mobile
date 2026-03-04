@@ -61,7 +61,7 @@ export const LearnDetailScreen: React.FC = () => {
       >
         <View style={styles.header}>
           <TouchableOpacity
-            style={styles.headerButton}
+            style={styles.headerBtn}
             onPress={() => navigation.goBack()}
           >
             <ChevronLeft size={24} color={COLORS.accent} />
@@ -162,8 +162,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 16,
   },
-  headerButton: {
-    padding: 8,
+  headerBtn: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   helpButton: {
     width: 36,

@@ -39,12 +39,8 @@ export const LearnScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
+      {/* Sticky Header */}
+      <View style={[styles.stickyHeader, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           <View>
             <Text style={styles.title}>Lisar Academy</Text>
@@ -59,7 +55,13 @@ export const LearnScreen: React.FC = () => {
             <CircleQuestionMark size={16} color="#86B3F7" />
           </TouchableOpacity>
         </View>
+      </View>
 
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Video Content */}
         <View style={styles.contentList}>
           {filteredContent.map((content) => {
@@ -185,6 +187,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.screenBg,
+  },
+  stickyHeader: {
+    backgroundColor: COLORS.screenBg,
+    paddingHorizontal: 24,
+    zIndex: 100,
   },
   scrollView: { flex: 1 },
   scrollContent: {
